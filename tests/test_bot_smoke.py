@@ -8,6 +8,7 @@ middleware → filters → handler → database → reply.
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
 import pytest
 from aiogram import Bot
@@ -151,7 +152,9 @@ async def env(tmp_path):
     await db.connect()
     session = FakeSession()
     bot = Bot("123:ABC", session=session)
-    bot._me = BOT_USER
+    # Cached getMe. Only the attributes the bot reads are needed; a plain object
+    # works on every aiogram 3.x (3.34 reads active_usernames, older versions don't).
+    bot._me = SimpleNamespace(id=999, is_bot=True, first_name="Bot", username="cocwarbot", active_usernames=None)
     coc = FakeCoc()
     dp = _dispatcher()
     # aiogram routers can be attached to a dispatcher only once per process,

@@ -25,7 +25,13 @@ from clanwarden.coc.client import CocApiError, InvalidIp, Maintenance
 from clanwarden.coc.models import War, WarState
 from clanwarden.db import ChatSettings, Database, Link
 from clanwarden.i18n import Translator
-from clanwarden.services.notifications import Event, dm_event_key, enabled_events, plan_events
+from clanwarden.services.notifications import (
+    Event,
+    dm_event_key,
+    enabled_events,
+    plan_events,
+    reminder_due,
+)
 from clanwarden.services.wars import WarService
 
 log = logging.getLogger(__name__)
@@ -99,6 +105,11 @@ class Notifier:
                 continue
 
             for war in wars:
+                # Snapshot first: it must survive even if a notification below fails.
+                try:
+                    await self.db.save_war_snapshot(war)
+                except Exception:
+                    log.exception("Could not save the snapshot of war %s", war.key)
                 if war.state is WarState.ENDED:
                     await self._record(war)
                 links = await self.db.links_for_tags([m.tag for m in war.clan.members])
@@ -143,7 +154,7 @@ class Notifier:
         if war.state is not WarState.IN_WAR or not war.end:
             return
         remind_hours = min(c.remind_hours for c in chats)
-        if not timedelta(0) < war.end - now <= timedelta(hours=remind_hours):
+        if not reminder_due(now, war.end, remind_hours):
             return
 
         pending = [(m, links[m.tag]) for m in war.members_with_attacks_left() if m.tag in links]

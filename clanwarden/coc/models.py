@@ -127,6 +127,9 @@ class War:
     is_cwl: bool = False
     war_tag: str | None = None
     cwl_season: str | None = None
+    # The API response as received. Kept so every poll can be saved verbatim:
+    # the detailed attacks are only available while the war is live.
+    raw: dict | None = field(default=None, compare=False, repr=False)
 
     @classmethod
     def from_api(cls, data: dict, *, is_cwl: bool = False, war_tag: str | None = None) -> War:
@@ -143,6 +146,7 @@ class War:
             opponent=WarClan.from_api(data.get("opponent")),
             is_cwl=is_cwl,
             war_tag=war_tag,
+            raw=data,
         )
 
     # --- derived values ---

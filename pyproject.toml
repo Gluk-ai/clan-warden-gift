@@ -7,7 +7,7 @@ requires-python = ">=3.11"
 license = { text = "MIT" }
 keywords = ["clash-of-clans", "telegram-bot", "aiogram", "clan-war", "cwl"]
 dependencies = [
-    "aiogram>=3.13,<4",
+    "aiogram>=3.13,<3.14",
     "aiohttp>=3.9",
     "aiosqlite>=0.20",
     "python-dotenv>=1.0",

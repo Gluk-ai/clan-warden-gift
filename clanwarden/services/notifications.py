@@ -12,11 +12,19 @@ survives all of that: each event is sent exactly once, as soon as its window ope
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from enum import StrEnum
+from zoneinfo import ZoneInfo
 
 from clanwarden.coc.models import War, WarState
 from clanwarden.db import ChatSettings
+
+# Reminders are for people, so they respect the clan's local night. Kyiv time,
+# not the server's: the community lives there.
+LOCAL_TZ = ZoneInfo("Europe/Kyiv")
+QUIET_FROM_HOUR = 22  # no reminders from 22:00 ...
+QUIET_TO_HOUR = 8  # ... until 08:00
+EVENING_HOUR = 20  # a window that would open at night opens here instead
 
 
 class Event(StrEnum):
@@ -55,14 +63,38 @@ def plan_events(
         want(Event.BATTLE_START, recent_start)
 
         if war.end is not None:
-            left = war.end - now
-            in_window = timedelta(0) < left <= timedelta(hours=remind_hours)
-            want(Event.REMINDER, in_window and bool(war.members_with_attacks_left()))
+            due = reminder_due(now, war.end, remind_hours)
+            want(Event.REMINDER, due and bool(war.members_with_attacks_left()))
 
     elif war.state is WarState.ENDED:
         want(Event.WAR_END, war.end is None or now - war.end <= WAR_END_GRACE)
 
     return events
+
+
+def is_quiet(moment: datetime) -> bool:
+    hour = moment.astimezone(LOCAL_TZ).hour
+    return hour >= QUIET_FROM_HOUR or hour < QUIET_TO_HOUR
+
+
+def reminder_start(end: datetime, remind_hours: int) -> datetime:
+    """When the reminder window opens.
+
+    A window that would open at night moves to 20:00 of the evening before the
+    war ends, so the last reminder isn't lost and nobody is woken up.
+    """
+    start = end - timedelta(hours=remind_hours)
+    if not is_quiet(start):
+        return start
+    local = start.astimezone(LOCAL_TZ)
+    evening = local.replace(hour=EVENING_HOUR, minute=0, second=0, microsecond=0)
+    if local.hour < QUIET_TO_HOUR:  # early morning: the evening was the day before
+        evening -= timedelta(days=1)
+    return evening.astimezone(UTC)
+
+
+def reminder_due(now: datetime, end: datetime, remind_hours: int) -> bool:
+    return reminder_start(end, remind_hours) <= now < end and not is_quiet(now)
 
 
 def enabled_events(chat: ChatSettings) -> set[Event]:

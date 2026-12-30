@@ -8,7 +8,9 @@ each migration is a step that runs exactly once.
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 
 import aiosqlite
@@ -101,6 +103,19 @@ MIGRATIONS: list[str] = [
         PRIMARY KEY (war_key, clan_tag, player_tag)
     );
     CREATE INDEX idx_war_members_player ON war_members (player_tag);
+    """,
+    # 4: raw snapshots of every war we saw. A live war is overwritten on each
+    # poll (the newest view wins); an ended war is frozen, so the final attacks
+    # survive any later poll, including one after the next war has started.
+    """
+    CREATE TABLE war_snapshots (
+        war_key    TEXT NOT NULL,
+        clan_tag   TEXT NOT NULL,
+        state      TEXT NOT NULL,
+        fetched_at TEXT NOT NULL,
+        body       TEXT NOT NULL,
+        PRIMARY KEY (war_key, clan_tag)
+    );
     """,
 ]
 
@@ -441,6 +456,37 @@ class Database:
         )
         await self.conn.commit()
         return True
+
+    async def save_war_snapshot(self, war: War) -> None:
+        """Keep the raw API response of a war. Ended wars are never overwritten."""
+        if war.raw is None:
+            return
+        await self.conn.execute(
+            """
+            INSERT INTO war_snapshots (war_key, clan_tag, state, fetched_at, body)
+            VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT (war_key, clan_tag) DO UPDATE SET
+                state = excluded.state,
+                fetched_at = excluded.fetched_at,
+                body = excluded.body
+            WHERE war_snapshots.state != 'warEnded'
+            """,
+            (
+                war.key,
+                war.clan.tag,
+                war.state.value,
+                datetime.now(UTC).isoformat(),
+                json.dumps(war.raw, ensure_ascii=False),
+            ),
+        )
+        await self.conn.commit()
+
+    async def war_snapshot_states(self, war_key: str, clan_tag: str) -> str | None:
+        async with self.conn.execute(
+            "SELECT state FROM war_snapshots WHERE war_key = ? AND clan_tag = ?", (war_key, clan_tag)
+        ) as cur:
+            row = await cur.fetchone()
+        return row[0] if row else None
 
     @staticmethod
     def _wars_filter(cwl_season: str | None) -> tuple[str, tuple]:
