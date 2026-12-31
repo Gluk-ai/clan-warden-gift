@@ -39,7 +39,7 @@ GROUP_COMMANDS = (
     "war",
     "missed",
     "cwl",
-    "cwltable",
+    "lvk",
     "stats",
     "me",
     "link",

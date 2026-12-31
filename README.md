@@ -102,7 +102,7 @@ For a long-running setup, wrap it in a systemd service.
 |---|---|---|
 | `/war` | anywhere | current war or CWL round: score, attacks, time left |
 | `/missed` | anywhere | who hasn't used their attacks yet |
-| `/cwl` · `/cwltable` | anywhere | CWL round · group standings |
+| `/cwl` · `/lvk` | anywhere | CWL round · group standings |
 | `/stats` | anywhere | player stats over the last 10 wars; `/stats 20`, `/stats cwl` (current CWL season), `/stats #TAG` (one player) |
 | `/me` | anywhere | my accounts and my attacks in the current war |
 | `/link #TAG [TOKEN]` | anywhere | link an account (with a token, verified) |
@@ -263,7 +263,7 @@ python -m clanwarden
 |---|---|---|
 | `/war` | везде | текущая война или раунд ЛВК: счёт, атаки, оставшееся время |
 | `/missed` | везде | кто ещё не провёл атаки |
-| `/cwl` · `/cwltable` | везде | раунд ЛВК · таблица группы |
+| `/cwl` · `/lvk` | везде | раунд ЛВК · таблица группы |
 | `/stats` | везде | статистика игроков за последние 10 войн; `/stats 20`, `/stats cwl` (текущий сезон ЛВК), `/stats #ТЕГ` (один игрок) |
 | `/me` | везде | мои аккаунты и мои атаки в текущей войне |
 | `/link #ТЕГ [ТОКЕН]` | везде | привязать аккаунт (с токеном — подтверждённо) |

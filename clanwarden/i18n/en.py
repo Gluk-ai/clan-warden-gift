@@ -56,7 +56,7 @@ STRINGS: dict[str, str] = {
         "/war — current war or CWL round\n"
         "/основа · /резерв — war of the main / reserve clan\n"
         "/missed — who hasn't attacked yet\n"
-        "/cwl — CWL round · /cwltable — group standings\n"
+        "/cwl — CWL round · /lvk — group standings\n"
         "/stats — player stats over recent wars (/stats cwl, /stats #TAG)\n\n"
         "<b>Accounts</b>\n"
         "/link #TAG — link your game account\n"
@@ -216,7 +216,7 @@ STRINGS: dict[str, str] = {
     "cmd_war": "Current war",
     "cmd_missed": "Who hasn't attacked",
     "cmd_cwl": "Clan War League round",
-    "cmd_cwltable": "CWL standings",
+    "cmd_lvk": "CWL standings",
     "cmd_link": "Link an account: /link #TAG",
     "cmd_unlink": "Unlink an account",
     "cmd_notify": "Personal reminders on/off",
