@@ -54,6 +54,7 @@ STRINGS: dict[str, str] = {
         "<b>Clan Warden</b> keeps an eye on your clan wars and reminds players to attack.\n\n"
         "<b>War</b>\n"
         "/war — current war or CWL round\n"
+        "/основа · /резерв — war of the main / reserve clan\n"
         "/missed — who hasn't attacked yet\n"
         "/cwl — CWL round · /cwltable — group standings\n"
         "/stats — player stats over recent wars (/stats cwl, /stats #TAG)\n\n"
@@ -134,6 +135,7 @@ STRINGS: dict[str, str] = {
     "err_rate_limited": "🐢 Too many requests to the game API. Please try again in a minute.",
     "err_api": "😵 The game API isn't responding. Please try again later.",
     "err_bad_clan_tag": "Invalid clan tag. Example: <code>/war #2PP</code>",
+    "err_no_reserve": "No reserve clan is connected to this group. An admin can add one in the setup.",
     "err_no_clan": "No clan is connected to this group yet. An admin can do it: /setclan #TAG",
     "err_which_clan": "I'm not sure which clan you mean. Link your account (/link #TAG) or pass a clan tag: <code>/war #TAG</code>",
     # --- views ---

@@ -308,3 +308,19 @@ async def test_stats_command(env):
 
     out = await feed(msg_update("/stats cwl", chat_id=GROUP_ID, user_id=PLAYER_ID))
     assert "No CWL wars recorded yet" in out[0]
+
+
+async def test_clan_aliases_osnova_and_rezerv(env):
+    feed, db, _ = env
+    await db.set_chat_language(GROUP_ID, "en")
+    await db.set_chat_clan(GROUP_ID, "#OURS")
+
+    out = await feed(msg_update("/основа", chat_id=GROUP_ID, user_id=PLAYER_ID))
+    assert "Battle day" in out[0]
+
+    out = await feed(msg_update("/резерв", chat_id=GROUP_ID, user_id=PLAYER_ID))
+    assert "No reserve clan" in out[0]
+
+    await db.add_chat_clan(GROUP_ID, "#RESERVE")
+    out = await feed(msg_update("/war резерв", chat_id=GROUP_ID, user_id=PLAYER_ID))
+    assert "Battle day" in out[0]

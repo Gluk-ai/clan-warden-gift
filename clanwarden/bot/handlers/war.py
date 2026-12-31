@@ -21,6 +21,17 @@ from clanwarden.services.wars import WarService
 
 router = Router(name="war")
 
+# Short names for the group's two clans: основа = main, резерв = the extra clan.
+CLAN_ALIASES = ("основа", "резерв")
+
+
+async def _alias_tag(word: str, chat: ChatSettings | None, db: Database) -> str | None:
+    if chat is None:
+        return None
+    if word == "основа":
+        return chat.clan_tag
+    return await db.reserve_clan_tag(chat.chat_id)
+
 
 async def render(
     action: str,
@@ -38,7 +49,13 @@ async def render(
             return await views.view_me(t, wars, db, coc, user_id)
         if action == "stats":
             return await _render_stats(t, arg, chat=chat, user_id=user_id, db=db, coc=coc)
-        clan_tag = await resolve_clan(arg=arg, chat=chat, user_id=user_id, db=db, client=coc)
+        word = (arg or "").split()[0].lower() if arg else ""
+        if word in CLAN_ALIASES:
+            clan_tag = await _alias_tag(word, chat, db)
+            if clan_tag is None:
+                return t("err_no_reserve" if word == "резерв" else "err_no_clan")
+        else:
+            clan_tag = await resolve_clan(arg=arg, chat=chat, user_id=user_id, db=db, client=coc)
         if action == "war":
             return await views.view_war(t, wars, clan_tag)
         if action == "missed":
@@ -98,6 +115,31 @@ async def cmd_war(
         command.command.lower(),
         t,
         arg=command.args,
+        chat=chat_settings,
+        user_id=message.from_user.id if message.from_user else None,
+        db=db,
+        wars=wars,
+        coc=coc,
+    )
+    await reply(message, text, chat_settings)
+
+
+@router.message(Command("основа", "резерв", ignore_case=True))
+async def cmd_clan_alias(
+    message: Message,
+    command: CommandObject,
+    t: Translator,
+    chat_settings: ChatSettings | None,
+    db: Database,
+    wars: WarService,
+    coc: CocClient,
+) -> None:
+    """`/основа` and `/резерв` are `/war` for one of the group's two clans."""
+    await message.bot.send_chat_action(message.chat.id, "typing", message_thread_id=message.message_thread_id)
+    text = await render(
+        "war",
+        t,
+        arg=command.command.lower(),
         chat=chat_settings,
         user_id=message.from_user.id if message.from_user else None,
         db=db,

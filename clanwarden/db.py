@@ -309,6 +309,14 @@ class Database:
         )
         await self.conn.commit()
 
+    async def reserve_clan_tag(self, chat_id: int) -> str | None:
+        """The group's extra clan, which the bot calls the reserve (резерв)."""
+        async with self.conn.execute(
+            "SELECT clan_tag FROM chat_clans WHERE chat_id = ? ORDER BY clan_tag LIMIT 1", (chat_id,)
+        ) as cur:
+            row = await cur.fetchone()
+        return row[0] if row else None
+
     async def configured_chats(self) -> list[ChatSettings]:
         """One entry per (group, clan). A group with two clans shows up twice,
         with the same settings and a different clan_tag; the notifier groups by clan."""
