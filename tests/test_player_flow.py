@@ -5,8 +5,9 @@ from datetime import timedelta
 import pytest
 
 from clanwarden.app import GROUP_COMMANDS, PRIVATE_COMMANDS
+from clanwarden.bot import views
 from clanwarden.bot.keyboards import clan_buttons, main_menu
-from clanwarden.coc.models import War
+from clanwarden.coc.models import Player, PlayerClan, War
 from clanwarden.i18n import CATALOGS, Translator
 from clanwarden.services.notifier import Notifier
 from tests.factories import NOW, clan, member, war_json
@@ -117,3 +118,23 @@ async def test_checklinks_for_the_reserve(two_clans):
     feed, _ = two_clans
     out = await feed(msg_update("/checklinks резерв", chat_id=GROUP_ID, user_id=ADMIN_ID))
     assert "Linked accounts" in out[0]
+
+
+async def test_me_shows_accounts_in_both_clans(two_clans):
+    _, db = two_clans
+    await db.save_link("#2PY", PLAYER_ID, "First", False)
+    await db.save_link("#2PL", PLAYER_ID, "Second", False)
+    home = {"#2PY": MAIN, "#2PL": RESERVE}
+
+    class Coc:
+        async def get_player(self, tag):
+            return Player(tag=tag, name="x", townhall=15, clan=PlayerClan(home[tag], "x"))
+
+    class Wars:
+        async def war_for_display(self, clan_tag):
+            tag, stars = ("#2PY", 3) if clan_tag == MAIN else ("#2PL", 2)
+            return War.from_api(war_json(ours=clan(clan_tag, "x", [member(tag, "x", 1, 1, stars)])))
+
+    out = await views.view_me(Translator("en"), Wars(), db, Coc(), PLAYER_ID)
+    first, second = out.split("Second")
+    assert "⭐3" in first and "⭐2" in second and "not in the current war" not in out

@@ -84,7 +84,7 @@ STRINGS: dict[str, str] = {
         "\n"
         "Send me your in-game tag, e.g. <code>#2PP</code>, and I'll remind you if you forget to attack. The tag is in your profile, under your name.\n"
         "\n"
-        "Several accounts? Send the tags one by one.\n"
+        "Several accounts, even in different clans? Send each tag as a separate message.\n"
         "\n"
         "Use the buttons below to see the war. Turn reminders off: /notify"
     ),

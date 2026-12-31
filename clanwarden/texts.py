@@ -198,15 +198,15 @@ def cwl_table(t: Translator, group: CwlGroup, standings: list[CwlStanding], our_
 # --- accounts ---
 
 
-def my_accounts(t: Translator, links: list[Link], war: War | None) -> str:
+def my_accounts(t: Translator, links: list[Link], wars: dict[str, War | None]) -> str:
     if not links:
         return t("accounts_none")
     lines = [t("accounts_title"), ""]
-    show_attacks = war is not None and war.state in (WarState.IN_WAR, WarState.ENDED)
     for link in links:
         mark = "✅" if link.verified else "▫️"
         lines.append(f"{mark} {e(link.player_name or link.player_tag)} <code>{e(link.player_tag)}</code>")
-        if not show_attacks:
+        war = wars.get(link.player_tag)
+        if war is None or war.state not in (WarState.IN_WAR, WarState.ENDED):
             continue
         member = war.find_member(link.player_tag)
         if member is None:

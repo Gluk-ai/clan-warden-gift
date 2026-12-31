@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 
 from clanwarden import texts
 from clanwarden.coc.client import CocApiError, CocClient
-from clanwarden.coc.models import parse_time
+from clanwarden.coc.models import War, parse_time
 from clanwarden.db import Database
 from clanwarden.i18n import Translator
 from clanwarden.services.notifications import LOCAL_TZ
@@ -123,13 +123,13 @@ async def view_player_stats(t: Translator, db: Database, player_tag: str) -> str
 
 async def view_me(t: Translator, wars: WarService, db: Database, client: CocClient, user_id: int) -> str:
     links = await db.user_links(user_id)
-    war = None
-    if links:
-        # Show attacks in the war of the first linked account's clan.
+    # Accounts of one player may be in different clans, so each account gets its own clan's war.
+    by_account: dict[str, War | None] = {}
+    for link in links:
         try:
-            player = await client.get_player(links[0].player_tag)
+            player = await client.get_player(link.player_tag)
             if player.clan:
-                war = await wars.war_for_display(player.clan.tag)
+                by_account[link.player_tag] = await wars.war_for_display(player.clan.tag)
         except CocApiError:
-            war = None
-    return texts.my_accounts(t, links, war)
+            continue
+    return texts.my_accounts(t, links, by_account)
