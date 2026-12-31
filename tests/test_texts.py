@@ -3,7 +3,7 @@ from datetime import timedelta
 from clanwarden import texts
 from clanwarden.coc.models import War
 from clanwarden.db import Link
-from clanwarden.i18n import CATALOGS, Translator, normalize_language
+from clanwarden.i18n import CATALOGS, DEFAULT_LANGUAGE, Translator, normalize_language
 from tests.factories import NOW, clan, member, war_json
 
 EN, RU = Translator("en"), Translator("ru")
@@ -42,6 +42,7 @@ def test_same_war_in_both_languages():
 def test_catalogs_have_the_same_keys():
     # A missing key would silently fall back to English — catch it here instead.
     assert set(CATALOGS["ru"]) == set(CATALOGS["en"])
+    assert set(CATALOGS["uk"]) == set(CATALOGS["en"])
 
 
 def test_catalog_placeholders_match():
@@ -52,11 +53,13 @@ def test_catalog_placeholders_match():
 
     for key, template in CATALOGS["en"].items():
         assert fields(CATALOGS["ru"][key]) == fields(template), key
+        assert fields(CATALOGS["uk"][key]) == fields(template), key
 
 
 def test_language_normalization():
     assert normalize_language("ru") == "ru"
+    assert normalize_language("uk") == "uk"
     assert normalize_language("en-US") == "en"
     assert normalize_language("de") is None
     assert normalize_language(None) is None
-    assert Translator("de").language == "en"
+    assert Translator("de").language == DEFAULT_LANGUAGE == "uk"

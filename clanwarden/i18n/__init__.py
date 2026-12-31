@@ -8,13 +8,14 @@ fall back to English, so a partial translation never breaks the bot.
 
 from __future__ import annotations
 
-from clanwarden.i18n import en, ru
+from clanwarden.i18n import en, ru, uk
 
-DEFAULT_LANGUAGE = "en"
+DEFAULT_LANGUAGE = "uk"  # the group this fork serves; users can still switch via /language
 
 CATALOGS: dict[str, dict[str, str]] = {
     "en": en.STRINGS,
     "ru": ru.STRINGS,
+    "uk": uk.STRINGS,
 }
 
 LANGUAGE_NAMES = {code: catalog["language_name"] for code, catalog in CATALOGS.items()}
@@ -34,7 +35,7 @@ class Translator:
         self._catalog = CATALOGS[self.language]
 
     def __call__(self, key: str, /, **params: object) -> str:
-        template = self._catalog.get(key) or CATALOGS[DEFAULT_LANGUAGE][key]
+        template = self._catalog.get(key) or CATALOGS["en"][key]
         return template.format(**params) if params else template
 
     def __repr__(self) -> str:

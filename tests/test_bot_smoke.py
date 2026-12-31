@@ -93,7 +93,7 @@ _update_id = 0
 
 
 def msg_update(
-    text: str, *, chat_id: int, user_id: int, thread_id: int | None = None, lang: str | None = None
+    text: str, *, chat_id: int, user_id: int, thread_id: int | None = None, lang: str | None = "en"
 ) -> Update:
     global _update_id
     _update_id += 1
@@ -122,7 +122,7 @@ def callback_update(data: str, *, chat_id: int, user_id: int) -> Update:
             "callback_query": {
                 "id": str(_update_id),
                 "chat_instance": "x",
-                "from": {"id": user_id, "is_bot": False, "first_name": "User"},
+                "from": {"id": user_id, "is_bot": False, "first_name": "User", "language_code": "en"},
                 "data": data,
                 "message": {
                     "message_id": 500,
@@ -171,6 +171,7 @@ async def env(tmp_path):
 
 
 async def test_group_setup_and_war_flow(env):
+    await env[1].set_chat_language(GROUP_ID, "en")
     feed, db, _ = env
 
     # A regular member can't connect a clan.
@@ -237,6 +238,7 @@ async def test_link_flow_and_ownership(env):
 
 
 async def test_topic_filter(env):
+    await env[1].set_chat_language(GROUP_ID, "en")
     feed, db, _ = env
     await db.set_chat_clan(GROUP_ID, "#2PP")
     await db.set_chat_thread(GROUP_ID, 77)
@@ -251,6 +253,7 @@ async def test_topic_filter(env):
 
 
 async def test_menu_and_settings_callbacks(env):
+    await env[1].set_chat_language(GROUP_ID, "en")
     feed, db, _ = env
     await db.set_chat_clan(GROUP_ID, "#2PP")
 
@@ -280,6 +283,7 @@ async def test_private_start_marks_user(env):
 
 
 async def test_stats_command(env):
+    await env[1].set_chat_language(GROUP_ID, "en")
     from tests.factories import clan, member
 
     feed, db, _ = env
