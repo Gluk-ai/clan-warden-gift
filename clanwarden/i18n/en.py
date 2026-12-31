@@ -78,7 +78,9 @@ STRINGS: dict[str, str] = {
         "🔧 <b>Admins</b>\n"
         "/settings — settings on buttons\n"
         "<code>/setrules text</code> — clan rules shown when a war starts\n"
-        "/checklinks — who hasn't linked an account (reserve clan: <code>/checklinks rezerv</code>)"
+        "/checklinks — who hasn't linked an account (reserve clan: <code>/checklinks rezerv</code>)\n"
+        "\n"
+        "<i>This material is unofficial and is not endorsed by Supercell. For more information see Supercell's Fan Content Policy: www.supercell.com/fan-content-policy</i>"
     ),
     "help_private": (
         "👋 <b>Hi! I'm Clan Warden, I watch your clan's wars.</b>\n"
@@ -236,4 +238,5 @@ STRINGS: dict[str, str] = {
     "err_bad_player_tag": "I didn't get that. Examples:\n<code>/stats</code> — main clan\n<code>/stats rezerv</code> — reserve clan\n<code>/stats 1</code> — last war only\n<code>/stats #TAG</code> — one player",
     "cmd_osnova": "Main clan's war",
     "cmd_rezerv": "Reserve clan's war",
+    "backup_caption": "💾 Bot database backup, {date}. Keep this file: players' links can be restored from it. Don't forward it, it contains players' Telegram IDs.",
 }

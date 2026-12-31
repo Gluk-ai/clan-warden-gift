@@ -131,6 +131,7 @@ In private chat, `/war`, `/missed` and `/lvk` use the clan of your linked accoun
 | `LOG_LEVEL` | `INFO` | log level |
 | `COC_API_BASE_URL` | `https://api.clashofclans.com/v1` | point to a proxy if your server has no static IP |
 | `CLAN_TAG`, `GROUP_CHAT_ID`, `GROUP_THREAD_ID` | — | single-clan quick setup without `/setclan` |
+| `BACKUP_CHAT_ID` | — | your Telegram ID: the bot sends you database copies privately |
 
 ### Troubleshooting
 
@@ -141,6 +142,19 @@ In private chat, `/war`, `/missed` and `/lvk` use the clan of your linked accoun
 **The bot doesn't message me privately** — Telegram doesn't let bots start a conversation. Send `/start` to the bot once.
 
 **The bot doesn't reply in the group** — it may be bound to another topic; `/settings` shows where it works.
+
+### Backup and restore
+
+The bot copies the database to `data/backups` once a day and keeps the last 7 copies. With `BACKUP_CHAT_ID` it also sends the copy to you when links change, at most once a day, and at least weekly. To restore (put a file from Telegram into `data/backups` first):
+
+```bash
+docker compose stop bot
+sudo cp data/clanwarden.db data/clanwarden.db.broken
+sudo rm -f data/clanwarden.db-wal data/clanwarden.db-shm
+sudo cp data/backups/clanwarden-YYYY-MM-DD.db data/clanwarden.db
+sudo chown 1000:1000 data/clanwarden.db
+docker compose up -d
+```
 
 ### Migrating from the old single-file version
 
@@ -294,6 +308,7 @@ python -m clanwarden
 | `LOG_LEVEL` | `INFO` | уровень логов |
 | `COC_API_BASE_URL` | `https://api.clashofclans.com/v1` | можно указать прокси, если у сервера нет постоянного IP |
 | `CLAN_TAG`, `GROUP_CHAT_ID`, `GROUP_THREAD_ID` | — | быстрая настройка одного клана без `/setclan` |
+| `BACKUP_CHAT_ID` | — | ваш Telegram ID: бот присылает копии базы в личку |
 
 ### Частые проблемы
 
@@ -304,6 +319,19 @@ python -m clanwarden
 **Бот не пишет в личку** — Telegram не разрешает ботам писать первыми. Нужно один раз отправить боту `/start`.
 
 **Бот не отвечает в группе** — возможно, он привязан к другой теме; `/settings` покажет, где он работает.
+
+### Резервная копия и восстановление
+
+Бот раз в день копирует базу в `data/backups` и хранит 7 последних копий. С `BACKUP_CHAT_ID` он ещё присылает копию вам: при изменении привязок, не чаще раза в день, и не реже раза в неделю. Восстановление (файл из Telegram сначала положите в `data/backups`):
+
+```bash
+docker compose stop bot
+sudo cp data/clanwarden.db data/clanwarden.db.broken
+sudo rm -f data/clanwarden.db-wal data/clanwarden.db-shm
+sudo cp data/backups/clanwarden-YYYY-MM-DD.db data/clanwarden.db
+sudo chown 1000:1000 data/clanwarden.db
+docker compose up -d
+```
 
 ### Переход со старой однофайловой версии
 

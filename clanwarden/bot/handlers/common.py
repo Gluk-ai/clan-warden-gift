@@ -77,7 +77,7 @@ async def on_added_to_group(event: ChatMemberUpdated, db: Database) -> None:
         return
     chat = await db.ensure_chat(event.chat.id)
     key = "help_group" if chat.clan_tag else "group_welcome"  # already set up: nothing to ask admins for
-    await event.bot.send_message(event.chat.id, Translator(chat.language)(key))
+    await event.bot.send_message(event.chat.id, Translator(chat.language)(key), disable_web_page_preview=True)
 
 
 # A separate router included last: only updates nobody else handled end up here.

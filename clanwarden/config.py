@@ -53,6 +53,8 @@ class Settings:
     bootstrap_thread_id: int | None
     # Optional second clan for the same group (e.g. the reserve clan).
     bootstrap_extra_clan_tag: str | None = None
+    # Private chat that receives database copies.
+    backup_chat_id: int | None = None
 
 
 def load_settings(env_file: str | os.PathLike | None = ".env") -> Settings:
@@ -87,6 +89,10 @@ def load_settings(env_file: str | os.PathLike | None = ".env") -> Settings:
     if poll_interval < 30:
         raise ConfigError("POLL_INTERVAL_SECONDS cannot be less than 30 seconds")
 
+    backup_chat_id = _get_int("BACKUP_CHAT_ID")
+    if backup_chat_id is not None and backup_chat_id <= 0:
+        raise ConfigError("BACKUP_CHAT_ID must be a private chat: the copy contains players' Telegram IDs")
+
     return Settings(
         telegram_token=telegram_token,
         coc_token=coc_token,
@@ -98,4 +104,5 @@ def load_settings(env_file: str | os.PathLike | None = ".env") -> Settings:
         bootstrap_clan_tag=clan_tag,
         bootstrap_thread_id=_get_int("GROUP_THREAD_ID"),
         bootstrap_extra_clan_tag=extra_tag or None,
+        backup_chat_id=backup_chat_id,
     )

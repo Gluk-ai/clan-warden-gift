@@ -17,6 +17,7 @@ from clanwarden.coc.client import CocClient
 from clanwarden.config import Settings
 from clanwarden.db import Database
 from clanwarden.i18n import CATALOGS, Translator
+from clanwarden.services.backup import Backup
 from clanwarden.services.notifier import Notifier
 from clanwarden.services.wars import WarService
 
@@ -87,13 +88,18 @@ async def run(settings: Settings) -> None:
     await register_commands(bot)
 
     notifier = Notifier(bot, db, wars, settings.poll_interval)
-    notifier_task = asyncio.create_task(notifier.run(), name="notifier")
+    backup = Backup(bot, settings.database_path, settings.backup_chat_id)
+    tasks = [
+        asyncio.create_task(notifier.run(), name="notifier"),
+        asyncio.create_task(backup.run(), name="backup"),
+    ]
     try:
         await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())
     finally:
-        notifier_task.cancel()
-        with contextlib.suppress(asyncio.CancelledError):
-            await notifier_task
+        for task in tasks:
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
         await coc.close()
         await bot.session.close()
         await db.close()

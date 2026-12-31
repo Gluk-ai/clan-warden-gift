@@ -78,7 +78,9 @@ STRINGS: dict[str, str] = {
         "🔧 <b>Адмінам</b>\n"
         "/settings — налаштування кнопками\n"
         "<code>/setrules текст</code> — правила клану на початку війни\n"
-        "/checklinks — хто не прив'язав акаунт (для резерву: <code>/checklinks резерв</code>)"
+        "/checklinks — хто не прив'язав акаунт (для резерву: <code>/checklinks резерв</code>)\n"
+        "\n"
+        "<i>Цей матеріал неофіційний і не схвалений Supercell. Докладніше — у Правилах Supercell щодо фанатського контенту: www.supercell.com/fan-content-policy</i>"
     ),
     "help_private": (
         "👋 <b>Привіт! Я стежу за війнами клану.</b>\n"
@@ -236,4 +238,5 @@ STRINGS: dict[str, str] = {
     "err_bad_player_tag": "Не зрозумів. Приклади:\n<code>/stats</code> — основа\n<code>/stats резерв</code> — резерв\n<code>/stats 1</code> — лише остання війна\n<code>/stats #ТЕГ</code> — один гравець",
     "cmd_osnova": "Війна основи",
     "cmd_rezerv": "Війна резерву",
+    "backup_caption": "💾 Резервна копія бази бота, {date}. Збережи файл: з нього можна відновити прив'язки гравців. Не пересилай його, всередині Telegram ID гравців.",
 }
