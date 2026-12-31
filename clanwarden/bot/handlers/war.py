@@ -33,6 +33,22 @@ async def _alias_tag(word: str, chat: ChatSettings | None, db: Database) -> str 
     return await db.reserve_clan_tag(chat.chat_id)
 
 
+MAX_WARLOG = 20
+DEFAULT_WARLOG = 5
+
+
+async def _clan_from_arg(
+    arg: str | None, *, chat: ChatSettings | None, user_id: int | None, db: Database, coc: CocClient
+) -> str:
+    word = arg.split()[0].lower() if arg else ""
+    if word in CLAN_ALIASES:
+        clan_tag = await _alias_tag(word, chat, db)
+        if clan_tag is None:
+            raise UserFacingError("err_no_reserve" if word == "резерв" else "err_no_clan")
+        return clan_tag
+    return await resolve_clan(arg=arg, chat=chat, user_id=user_id, db=db, client=coc)
+
+
 async def render(
     action: str,
     t: Translator,
@@ -49,13 +65,13 @@ async def render(
             return await views.view_me(t, wars, db, coc, user_id)
         if action == "stats":
             return await _render_stats(t, arg, chat=chat, user_id=user_id, db=db, coc=coc)
-        word = (arg or "").split()[0].lower() if arg else ""
-        if word in CLAN_ALIASES:
-            clan_tag = await _alias_tag(word, chat, db)
-            if clan_tag is None:
-                return t("err_no_reserve" if word == "резерв" else "err_no_clan")
-        else:
-            clan_tag = await resolve_clan(arg=arg, chat=chat, user_id=user_id, db=db, client=coc)
+        if action == "warlog":
+            words = (arg or "").split()
+            limit = next((max(1, min(int(w), MAX_WARLOG)) for w in words if w.isdigit()), DEFAULT_WARLOG)
+            rest = " ".join(w for w in words if not w.isdigit()) or None
+            clan_tag = await _clan_from_arg(rest, chat=chat, user_id=user_id, db=db, coc=coc)
+            return await views.view_warlog(t, coc, clan_tag, limit)
+        clan_tag = await _clan_from_arg(arg, chat=chat, user_id=user_id, db=db, coc=coc)
         if action == "war":
             return await views.view_war(t, wars, clan_tag)
         if action == "missed":
@@ -100,7 +116,7 @@ async def clan_name(coc: CocClient, chat: ChatSettings) -> str | None:
     return None
 
 
-@router.message(Command("war", "missed", "lvk", "lvktab", "me", "stats"))
+@router.message(Command("war", "missed", "lvk", "lvktab", "me", "stats", "warlog"))
 async def cmd_war(
     message: Message,
     command: CommandObject,

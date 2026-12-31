@@ -42,6 +42,7 @@ GROUP_COMMANDS = (
     "lvk",
     "lvktab",
     "stats",
+    "warlog",
     "me",
     "link",
     "menu",

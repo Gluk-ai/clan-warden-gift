@@ -58,6 +58,7 @@ STRINGS: dict[str, str] = {
         "/missed — who hasn't attacked yet\n"
         "/lvk — CWL round · /lvktab — group standings\n"
         "/stats — player stats over recent wars (/stats cwl, /stats #TAG)\n\n"
+        "/warlog [N] — last wars: result, stars, destruction\n"
         "<b>Accounts</b>\n"
         "/link #TAG — link your game account\n"
         "/unlink #TAG — unlink it\n"
@@ -243,10 +244,15 @@ STRINGS: dict[str, str] = {
         "/lvk — CWL round · /lvktab — CWL standings\n"
         "/stats — clan stats · /stats 1 — last war\n"
         "/stats cwl — CWL season stats · /stats #TAG — one player\n"
+        "/warlog [N] — last wars: result, stars, destruction\n"
         "/link #TAG · /link #TAG TOKEN · /unlink #TAG — accounts\n"
         "/me — my accounts and attacks · /notify — personal reminders on/off\n\n"
         "<b>Group admins:</b>\n"
         "/settings · /setrules text · /checklinks · /settopic · /unsettopic\n\n"
         "<i>The bot only reads Clash of Clans data and changes nothing in the game.</i>"
     ),
+    "warlog_title": "📜 <b>War log {clan}</b> · last {n}",
+    "warlog_empty": "📜 The war log is empty or private. Make it public in the clan settings.",
+    "warlog_note": "<i>Clan totals only. The log does not keep per-player attacks.</i>",
+    "cmd_warlog": "Last wars log",
 }

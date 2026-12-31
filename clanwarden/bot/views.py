@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 
 from clanwarden import texts
 from clanwarden.coc.client import CocApiError, CocClient
+from clanwarden.coc.models import parse_time
 from clanwarden.db import Database
 from clanwarden.i18n import Translator
 from clanwarden.services.wars import WarService
@@ -79,6 +80,32 @@ async def view_stats(t: Translator, db: Database, coc: CocClient, clan_tag: str,
     except CocApiError:
         clan_name = clan_tag
     return texts.clan_stats(t, clan_name, record, players, season=season)
+
+
+async def view_warlog(t: Translator, coc: CocClient, clan_tag: str, limit: int) -> str:
+    """Last `limit` wars from the public war log. Totals only, no per-player data."""
+    items = (await coc.get_warlog(clan_tag))[:limit]
+    if not items:
+        return t("warlog_empty")
+    try:
+        clan_name = (await coc.get_clan(clan_tag)).name
+    except CocApiError:
+        clan_name = clan_tag
+    results = {"win": t("result_win"), "lose": t("result_lose"), "tie": t("result_tie")}
+    lines = [t("warlog_title", clan=texts.e(clan_name), n=len(items)), ""]
+    for item in items:
+        mine, theirs = item.get("clan", {}), item.get("opponent", {})
+        when = parse_time(item.get("endTime"))
+        date = when.strftime("%d.%m.%Y") if when else "?"
+        size = item.get("teamSize", "?")
+        lines.append(
+            f"{date} · <b>{texts.e(theirs.get('name', '?'))}</b> — {results.get(item.get('result'), '?')}\n"
+            f"⭐ {mine.get('stars', 0)} : {theirs.get('stars', 0)} · "
+            f"💥 {mine.get('destructionPercentage', 0):.1f}% : {theirs.get('destructionPercentage', 0):.1f}% · "
+            f"{size}×{size}"
+        )
+    lines.append("\n" + t("warlog_note"))
+    return "\n".join(lines)
 
 
 async def view_player_stats(t: Translator, db: Database, player_tag: str) -> str:

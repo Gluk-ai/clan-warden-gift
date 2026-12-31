@@ -157,6 +157,11 @@ class CocClient:
         data = await self._get(f"/clans/{encode_tag(clan_tag)}/currentwar")
         return War.from_api(data)
 
+    async def get_warlog(self, clan_tag: str) -> list[dict]:
+        """Public war log, newest first. Clan-level only: no per-player attacks."""
+        data = await self._get(f"/clans/{encode_tag(clan_tag)}/warlog")
+        return data.get("items", [])
+
     async def get_league_group(self, clan_tag: str) -> CwlGroup | None:
         """The CWL group, or None if the clan isn't in CWL right now."""
         try:
