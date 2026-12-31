@@ -1,4 +1,4 @@
-"""War commands and menu buttons: /war, /missed, /lvk, /lvktab, /me, /menu."""
+"""War commands (/osnova, /rezerv, /missed, /stats, /warlog, /lvk, ...) and the menu buttons."""
 
 from __future__ import annotations
 
@@ -7,12 +7,20 @@ import contextlib
 from aiogram import Router
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import Command, CommandObject
-from aiogram.types import CallbackQuery, Message
+from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
 
 from clanwarden import texts
 from clanwarden.bot import views
-from clanwarden.bot.helpers import UserFacingError, api_error_key, is_admin, is_group, reply, resolve_clan
-from clanwarden.bot.keyboards import MenuCb, back_button, main_menu, settings_menu
+from clanwarden.bot.helpers import (
+    UserFacingError,
+    api_error_key,
+    group_clans,
+    is_admin,
+    is_group,
+    reply,
+    resolve_clan,
+)
+from clanwarden.bot.keyboards import MenuCb, back_button, clan_buttons, main_menu, settings_menu
 from clanwarden.coc.client import CocApiError, CocClient
 from clanwarden.coc.tags import normalize_tag
 from clanwarden.db import ChatSettings, Database
@@ -21,32 +29,31 @@ from clanwarden.services.wars import WarService
 
 router = Router(name="war")
 
-# Short names for the group's two clans: основа = main, резерв = the extra clan.
-CLAN_ALIASES = ("основа", "резерв")
-
-
-async def _alias_tag(word: str, chat: ChatSettings | None, db: Database) -> str | None:
-    if chat is None:
-        return None
-    if word == "основа":
-        return chat.clan_tag
-    return await db.reserve_clan_tag(chat.chat_id)
-
-
+# The group's two clans. Latin spellings exist because Telegram only makes Latin commands tappable.
+CLAN_ALIASES = {"основа": "main", "osnova": "main", "резерв": "reserve", "rezerv": "reserve"}
+CLAN_ACTIONS = ("war", "missed", "lvk", "lvktab", "stats", "warlog")
+CWL_WORDS = ("cwl", "lvk", "лвк")
 MAX_WARLOG = 20
 DEFAULT_WARLOG = 5
 
 
-async def _clan_from_arg(
+async def clan_from_arg(
     arg: str | None, *, chat: ChatSettings | None, user_id: int | None, db: Database, coc: CocClient
 ) -> str:
-    word = arg.split()[0].lower() if arg else ""
-    if word in CLAN_ALIASES:
-        clan_tag = await _alias_tag(word, chat, db)
-        if clan_tag is None:
-            raise UserFacingError("err_no_reserve" if word == "резерв" else "err_no_clan")
-        return clan_tag
-    return await resolve_clan(arg=arg, chat=chat, user_id=user_id, db=db, client=coc)
+    main, reserve = await group_clans(chat, db)
+    role = CLAN_ALIASES.get(arg.split()[0].lower()) if arg else None
+    if role:
+        tag = main if role == "main" else reserve
+        if not tag:
+            raise UserFacingError("err_no_reserve" if main else "err_no_clan")
+        return tag
+    try:
+        return await resolve_clan(arg=arg, chat=chat, user_id=user_id, db=db, client=coc)
+    except UserFacingError:
+        # Private chat without a linked account: show the group's main clan instead of an error.
+        if arg or not main:
+            raise
+        return main
 
 
 async def render(
@@ -59,53 +66,52 @@ async def render(
     db: Database,
     wars: WarService,
     coc: CocClient,
-) -> str:
+) -> tuple[str, InlineKeyboardMarkup | None]:
+    """The answer and the buttons under it (None when switching clans makes no sense)."""
+    words = (arg or "").split()
+    options: list[str] = []  # everything that isn't the clan: "20", "cwl"
     try:
         if action == "me":
-            return await views.view_me(t, wars, db, coc, user_id)
-        if action == "stats":
-            return await _render_stats(t, arg, chat=chat, user_id=user_id, db=db, coc=coc)
-        if action == "warlog":
-            words = (arg or "").split()
-            limit = next((max(1, min(int(w), MAX_WARLOG)) for w in words if w.isdigit()), DEFAULT_WARLOG)
-            rest = " ".join(w for w in words if not w.isdigit()) or None
-            clan_tag = await _clan_from_arg(rest, chat=chat, user_id=user_id, db=db, coc=coc)
-            return await views.view_warlog(t, coc, clan_tag, limit)
-        clan_tag = await _clan_from_arg(arg, chat=chat, user_id=user_id, db=db, coc=coc)
+            return await views.view_me(t, wars, db, coc, user_id), None
+        if action in ("stats", "warlog"):
+            # Numbers are checked first: "200" is also a syntactically valid tag.
+            options = [w.lower() for w in words if w.isdecimal() or w.lower() in CWL_WORDS]
+            words = [w for w in words if w.lower() not in options]
+        if action == "stats" and words and words[0].lower() not in CLAN_ALIASES:
+            tag = normalize_tag(words[0])
+            if not tag:
+                raise UserFacingError("err_bad_player_tag")
+            return await views.view_player_stats(t, db, tag), None
+
+        clan_tag = await clan_from_arg(" ".join(words) or None, chat=chat, user_id=user_id, db=db, coc=coc)
         if action == "war":
-            return await views.view_war(t, wars, clan_tag)
-        if action == "missed":
-            return await views.view_missed(t, wars, db, clan_tag)
-        if action == "lvk":
-            return await views.view_cwl(t, wars, clan_tag)
-        if action == "lvktab":
-            return await views.view_cwl_table(t, wars, clan_tag)
+            text = await views.view_war(t, wars, clan_tag)
+        elif action == "missed":
+            text = await views.view_missed(t, wars, db, clan_tag)
+        elif action == "lvk":
+            text = await views.view_cwl(t, wars, clan_tag)
+        elif action == "lvktab":
+            text = await views.view_cwl_table(t, wars, clan_tag)
+        elif action == "stats":
+            args = ["cwl" if o in CWL_WORDS else o for o in options]
+            text = await views.view_stats(t, db, coc, clan_tag, args)
+        elif action == "warlog":
+            limit = next((max(1, min(int(o), MAX_WARLOG)) for o in options if o.isdecimal()), DEFAULT_WARLOG)
+            text = await views.view_warlog(t, coc, clan_tag, limit)
+        else:
+            raise ValueError(f"Unknown action {action}")
     except UserFacingError as exc:
-        return t(exc.key)
+        return t(exc.key), None
     except CocApiError as exc:
-        return t(api_error_key(exc))
-    raise ValueError(f"Unknown action {action}")
+        return t(api_error_key(exc)), None
 
-
-async def _render_stats(
-    t: Translator,
-    arg: str | None,
-    *,
-    chat: ChatSettings | None,
-    user_id: int | None,
-    db: Database,
-    coc: CocClient,
-) -> str:
-    """`/stats [N] [cwl]` for the clan, `/stats #TAG` for one player.
-
-    Numbers are checked first: "200" is also a syntactically valid tag.
-    """
-    args = (arg or "").split()
-    for word in args:
-        if not word.isdigit() and word.lower() != "cwl" and (tag := normalize_tag(word)):
-            return await views.view_player_stats(t, db, tag)
-    clan_tag = await resolve_clan(arg=None, chat=chat, user_id=user_id, db=db, client=coc)
-    return await views.view_stats(t, db, coc, clan_tag, args)
+    main, reserve = await group_clans(chat, db)
+    if not reserve:
+        return text, None
+    role = {main: "main", reserve: "reserve"}.get(clan_tag)
+    if role:
+        text = f"{t(f'clan_{role}')}\n{text}"
+    return text, None if options else clan_buttons(t, action, role)
 
 
 async def clan_name(coc: CocClient, chat: ChatSettings) -> str | None:
@@ -116,7 +122,7 @@ async def clan_name(coc: CocClient, chat: ChatSettings) -> str | None:
     return None
 
 
-@router.message(Command("war", "missed", "lvk", "lvktab", "me", "stats", "warlog"))
+@router.message(Command("me", *CLAN_ACTIONS, *CLAN_ALIASES, ignore_case=True))
 async def cmd_war(
     message: Message,
     command: CommandObject,
@@ -126,48 +132,28 @@ async def cmd_war(
     wars: WarService,
     coc: CocClient,
 ) -> None:
+    action, arg = command.command.lower(), command.args
+    if action in CLAN_ALIASES:  # /osnova is /war osnova
+        action, arg = "war", action
     await message.bot.send_chat_action(message.chat.id, "typing", message_thread_id=message.message_thread_id)
-    text = await render(
-        command.command.lower(),
+    text, markup = await render(
+        action,
         t,
-        arg=command.args,
+        arg=arg,
         chat=chat_settings,
         user_id=message.from_user.id if message.from_user else None,
         db=db,
         wars=wars,
         coc=coc,
     )
-    await reply(message, text, chat_settings)
-
-
-@router.message(Command("основа", "резерв", ignore_case=True))
-async def cmd_clan_alias(
-    message: Message,
-    command: CommandObject,
-    t: Translator,
-    chat_settings: ChatSettings | None,
-    db: Database,
-    wars: WarService,
-    coc: CocClient,
-) -> None:
-    """`/основа` and `/резерв` are `/war` for one of the group's two clans."""
-    await message.bot.send_chat_action(message.chat.id, "typing", message_thread_id=message.message_thread_id)
-    text = await render(
-        "war",
-        t,
-        arg=command.command.lower(),
-        chat=chat_settings,
-        user_id=message.from_user.id if message.from_user else None,
-        db=db,
-        wars=wars,
-        coc=coc,
-    )
-    await reply(message, text, chat_settings)
+    await reply(message, text, chat_settings, reply_markup=markup)
 
 
 @router.message(Command("menu"))
-async def cmd_menu(message: Message, t: Translator, chat_settings: ChatSettings | None) -> None:
-    await reply(message, t("menu_prompt"), chat_settings, reply_markup=main_menu(t, is_group(message)))
+async def cmd_menu(message: Message, t: Translator, chat_settings: ChatSettings | None, db: Database) -> None:
+    _, reserve = await group_clans(chat_settings, db)
+    markup = main_menu(t, is_group(message), bool(reserve))
+    await reply(message, t("menu_prompt"), chat_settings, reply_markup=markup)
 
 
 @router.callback_query(MenuCb.filter())
@@ -184,13 +170,14 @@ async def on_menu(
     if not isinstance(message, Message):
         await query.answer(t("menu_outdated"), show_alert=True)
         return
-    action = callback_data.action
+    action, _, role = callback_data.action.partition("-")
     group = is_group(message)
 
     if action == "main":
-        text, markup = t("menu_prompt"), main_menu(t, group)
+        _, reserve = await group_clans(chat_settings, db)
+        text, markup = t("menu_prompt"), main_menu(t, group, bool(reserve))
     elif action == "help":
-        text, markup = t("help_group" if group else "help_private"), back_button(t)
+        text, markup = t("help_group"), back_button(t)
     elif action == "settings":
         if not group or not chat_settings:
             await query.answer()
@@ -200,12 +187,16 @@ async def on_menu(
             return
         text = texts.settings_text(t, chat_settings, await clan_name(coc, chat_settings))
         markup = settings_menu(t, chat_settings)
-    else:
+    elif action == "me" or action in CLAN_ACTIONS:
         await query.answer(t("loading"))
-        text = await render(
-            action, t, arg=None, chat=chat_settings, user_id=query.from_user.id, db=db, wars=wars, coc=coc
+        arg = {"main": "основа", "reserve": "резерв"}.get(role)
+        text, markup = await render(
+            action, t, arg=arg, chat=chat_settings, user_id=query.from_user.id, db=db, wars=wars, coc=coc
         )
-        markup = back_button(t, refresh_action=action)
+        markup = markup or back_button(t, refresh_action=callback_data.action)
+    else:  # a button from an older version of the bot
+        await query.answer(t("menu_outdated"), show_alert=True)
+        return
 
     # "message is not modified" when Refresh changes nothing — that's fine.
     with contextlib.suppress(TelegramBadRequest):

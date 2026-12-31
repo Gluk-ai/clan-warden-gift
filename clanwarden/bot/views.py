@@ -13,6 +13,7 @@ from clanwarden.coc.client import CocApiError, CocClient
 from clanwarden.coc.models import parse_time
 from clanwarden.db import Database
 from clanwarden.i18n import Translator
+from clanwarden.services.notifications import LOCAL_TZ
 from clanwarden.services.wars import WarService
 
 
@@ -96,12 +97,16 @@ async def view_warlog(t: Translator, coc: CocClient, clan_tag: str, limit: int) 
     for item in items:
         mine, theirs = item.get("clan", {}), item.get("opponent", {})
         when = parse_time(item.get("endTime"))
-        date = when.strftime("%d.%m.%Y") if when else "?"
+        date = when.astimezone(LOCAL_TZ).strftime("%d.%m.%Y") if when else "?"
         size = item.get("teamSize", "?")
+        if not theirs.get("name"):  # a CWL season is one entry without an opponent or a result
+            lines.append(f"{date} · {t('kind_cwl')} · ⭐ {mine.get('stars', 0)}")
+            continue
         lines.append(
             f"{date} · <b>{texts.e(theirs.get('name', '?'))}</b> — {results.get(item.get('result'), '?')}\n"
             f"⭐ {mine.get('stars', 0)} : {theirs.get('stars', 0)} · "
-            f"💥 {mine.get('destructionPercentage', 0):.1f}% : {theirs.get('destructionPercentage', 0):.1f}% · "
+            f"💥 {mine.get('destructionPercentage', 0):.1f}% : "
+            f"{theirs.get('destructionPercentage', 0):.1f}% · "
             f"{size}×{size}"
         )
     lines.append("\n" + t("warlog_note"))

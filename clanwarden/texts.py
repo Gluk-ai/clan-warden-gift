@@ -60,8 +60,8 @@ def war_title(t: Translator, war: War, round_number: int | None = None) -> str:
     else:
         kind = t("kind_war")
     size = f"{war.team_size}×{war.team_size}"
-    # The tag is shown too: two clans of one group can share a name.
-    return f"<b>{e(war.clan.name)}</b> <code>{e(war.clan.tag)}</code> vs <b>{e(war.opponent.name)}</b> · {kind}, {size}"
+    versus = t("stats_vs", name=f"<b>{e(war.opponent.name)}</b>")
+    return f"<b>{e(war.clan.name)}</b> {versus} · {kind}, {size}"
 
 
 def _score(t: Translator, war: War) -> str:
@@ -190,7 +190,7 @@ def cwl_table(t: Translator, group: CwlGroup, standings: list[CwlStanding], our_
         if row.tag == our_tag:
             name = f"<b>{name}</b> ⬅️"
         prefix = medals.get(place, f"{place}.")
-        lines.append(f"{prefix} {name} — ⭐ {row.stars} · 💥 {row.destruction:.0f}% · W{row.wins}")
+        lines.append(f"{prefix} {name} — ⭐ {row.stars} · 💥 {row.destruction:.0f}% · 🏆 {row.wins}")
     lines.append("\n" + t("cwl_table_note"))
     return "\n".join(lines)
 
@@ -244,7 +244,7 @@ def clan_stats(
 
     ranked = sorted(players, key=lambda p: (p.stars, p.avg_destruction), reverse=True)
     for place, p in enumerate(ranked[:MAX_STATS_ROWS], start=1):
-        line = f"{place}. {e(p.name)} — ⭐{p.stars} · {p.avg_stars:.2f}★/atk · 💥{p.avg_destruction:.0f}%"
+        line = f"{place}. {e(p.name)} — ⭐{p.stars} (⌀{p.avg_stars:.1f}) · 💥{p.avg_destruction:.0f}%"
         if p.missed:
             line += f" · ❗{p.missed}"
         lines.append(line)

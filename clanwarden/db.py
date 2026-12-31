@@ -325,7 +325,9 @@ class Database:
         async with self.conn.execute(
             "SELECT c.*, x.clan_tag AS extra_tag FROM chat_clans x JOIN chats c USING (chat_id)"
         ) as cur:
-            extras = [replace(ChatSettings.from_row(r), clan_tag=r["extra_tag"]) for r in await cur.fetchall()]
+            extras = [
+                replace(ChatSettings.from_row(r), clan_tag=r["extra_tag"]) for r in await cur.fetchall()
+            ]
         return chats + extras
 
     async def tracked_clans(self) -> list[str]:
@@ -382,6 +384,7 @@ class Database:
     async def mark_user_started(self, telegram_id: int, language: str | None = None) -> None:
         """The user pressed /start in private chat, so the bot may message them first.
 
+        This also turns reminders back on: they get switched off when a player blocks the bot.
         Their Telegram language is remembered unless they picked one explicitly.
         """
         await self.conn.execute(
@@ -389,11 +392,19 @@ class Database:
             INSERT INTO users (telegram_id, started_bot, language) VALUES (?, 1, ?)
             ON CONFLICT (telegram_id) DO UPDATE SET
                 started_bot = 1,
+                dm_reminders = 1,
                 language = COALESCE(users.language, excluded.language)
             """,
             (telegram_id, language),
         )
         await self.conn.commit()
+
+    async def user_started(self, telegram_id: int) -> bool:
+        async with self.conn.execute(
+            "SELECT started_bot FROM users WHERE telegram_id = ?", (telegram_id,)
+        ) as cur:
+            row = await cur.fetchone()
+        return bool(row and row[0])
 
     async def set_user_language(self, telegram_id: int, language: str) -> None:
         await self.conn.execute(

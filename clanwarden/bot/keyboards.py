@@ -9,7 +9,7 @@ from clanwarden.i18n import LANGUAGE_NAMES, Translator
 
 
 class MenuCb(CallbackData, prefix="m"):
-    action: str
+    action: str  # "missed", or "missed-reserve" / "missed-main" for one of the group's two clans
 
 
 class SettingsCb(CallbackData, prefix="s"):
@@ -35,14 +35,19 @@ def next_in_cycle(cycle: tuple[int, ...], current: int) -> int:
     return cycle[0]
 
 
-def main_menu(t: Translator, is_group: bool) -> InlineKeyboardMarkup:
+def main_menu(t: Translator, is_group: bool, two_clans: bool = False) -> InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
-    kb.button(text=t("btn_war"), callback_data=MenuCb(action="war"))
+    if two_clans:
+        kb.button(text=t("btn_war_main"), callback_data=MenuCb(action="war-main"))
+        kb.button(text=t("btn_war_reserve"), callback_data=MenuCb(action="war-reserve"))
+    else:
+        kb.button(text=t("btn_war"), callback_data=MenuCb(action="war"))
     kb.button(text=t("btn_missed"), callback_data=MenuCb(action="missed"))
+    kb.button(text=t("btn_me"), callback_data=MenuCb(action="me"))
+    kb.button(text=t("btn_stats"), callback_data=MenuCb(action="stats"))
+    kb.button(text=t("btn_warlog"), callback_data=MenuCb(action="warlog"))
     kb.button(text=t("btn_cwl"), callback_data=MenuCb(action="lvk"))
     kb.button(text=t("btn_cwl_table"), callback_data=MenuCb(action="lvktab"))
-    kb.button(text=t("btn_stats"), callback_data=MenuCb(action="stats"))
-    kb.button(text=t("btn_me"), callback_data=MenuCb(action="me"))
     if is_group:
         kb.button(text=t("btn_settings"), callback_data=MenuCb(action="settings"))
     kb.button(text=t("btn_help"), callback_data=MenuCb(action="help"))
@@ -54,6 +59,17 @@ def back_button(t: Translator, refresh_action: str | None = None) -> InlineKeybo
     kb = InlineKeyboardBuilder()
     if refresh_action:
         kb.button(text=t("btn_refresh"), callback_data=MenuCb(action=refresh_action))
+    kb.button(text=t("btn_menu"), callback_data=MenuCb(action="main"))
+    kb.adjust(2)
+    return kb.as_markup()
+
+
+def clan_buttons(t: Translator, action: str, role: str | None) -> InlineKeyboardMarkup:
+    """Under any clan answer: switch between the two clans. Pressing the current one refreshes it."""
+    kb = InlineKeyboardBuilder()
+    for name in ("main", "reserve"):
+        mark = "• " if name == role else ""
+        kb.button(text=mark + t(f"btn_{name}"), callback_data=MenuCb(action=f"{action}-{name}"))
     kb.button(text=t("btn_menu"), callback_data=MenuCb(action="main"))
     kb.adjust(2)
     return kb.as_markup()

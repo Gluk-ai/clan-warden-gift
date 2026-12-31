@@ -107,6 +107,16 @@ async def resolve_clan(
     raise UserFacingError("err_which_clan")
 
 
+async def group_clans(chat: ChatSettings | None, db: Database) -> tuple[str | None, str | None]:
+    """(main, reserve) clan tags. In private chat: those of the bot's only group, if there is just one."""
+    if chat is None:
+        ids = {c.chat_id for c in await db.configured_chats()}
+        chat = await db.get_chat(ids.pop()) if len(ids) == 1 else None
+    if chat is None or not chat.clan_tag:
+        return None, None
+    return chat.clan_tag, await db.reserve_clan_tag(chat.chat_id)
+
+
 def schedule_delete(bot: Bot, chat_id: int, message_ids: list[int], minutes: int) -> None:
     """Delete messages after N minutes to keep the clan chat clean.
 

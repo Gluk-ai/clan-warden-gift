@@ -20,7 +20,8 @@ COPY clanwarden ./clanwarden
 COPY scripts ./scripts
 
 # Don't run the bot as root.
-RUN useradd --create-home --uid 1000 bot && mkdir -p /app/data && chown bot:bot /app/data
+# chmod: a strict umask on the host must not make the code unreadable for that user.
+RUN chmod -R a+rX /app/clanwarden /app/scripts && useradd --create-home --uid 1000 bot && mkdir -p /app/data && chown bot:bot /app/data
 USER bot
 
 ENV DATABASE_PATH=/app/data/clanwarden.db

@@ -1,7 +1,7 @@
 services:
   bot:
-    image: ghcr.io/seredavitaliy/clanwarden:latest
-    # To build from source instead of pulling the image: docker compose up -d --build
+    # Built from this fork. Not the upstream image name: a pull would replace the fork with the original bot.
+    image: clan-warden-gift:local
     build: .
     container_name: clanwarden
     restart: unless-stopped

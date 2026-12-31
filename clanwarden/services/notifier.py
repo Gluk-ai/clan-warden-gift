@@ -134,9 +134,13 @@ class Notifier:
         events = plan_events(
             war, now, remind_hours=chat.remind_hours, enabled=enabled_events(chat), already_sent=sent
         )
+        if not events:
+            return
         t = Translator(chat.language)
+        reserve = await self.db.reserve_clan_tag(chat.chat_id)
+        label = t("clan_reserve" if chat.clan_tag == reserve else "clan_main") + "\n" if reserve else ""
         for event in events:
-            text = self._render(t, event, war, now, chat, links)
+            text = label + self._render(t, event, war, now, chat, links)
             try:
                 message_id = await send_html(self.bot, chat.chat_id, text, chat.thread_id)
             except TelegramForbiddenError:

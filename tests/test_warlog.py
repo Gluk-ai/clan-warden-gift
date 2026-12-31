@@ -36,8 +36,19 @@ def test_warlog_shows_totals_per_war():
     assert "30×30" in out
 
 
+def test_warlog_cwl_season_has_no_opponent():
+    season = {
+        "result": None,
+        "endTime": "20261210T080000.000Z",
+        "clan": {"stars": 200},
+        "opponent": {"stars": 180},
+    }
+    out = asyncio.run(views.view_warlog(Translator("en"), FakeCoc([season]), "#OURS", 5))
+    assert "CWL · ⭐ 200" in out and "?" not in out
+
+
 def test_warlog_empty_and_limit():
     empty = asyncio.run(views.view_warlog(Translator("en"), FakeCoc([]), "#OURS", 5))
-    assert "empty or private" in empty
+    assert "No past wars" in empty
     many = asyncio.run(views.view_warlog(Translator("en"), FakeCoc([WIN, WIN, WIN]), "#OURS", 2))
     assert many.count("HAN.TAG...CLAN") == 2

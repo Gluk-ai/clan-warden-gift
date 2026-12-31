@@ -154,7 +154,9 @@ async def env(tmp_path):
     bot = Bot("123:ABC", session=session)
     # Cached getMe. Only the attributes the bot reads are needed; a plain object
     # works on every aiogram 3.x (3.34 reads active_usernames, older versions don't).
-    bot._me = SimpleNamespace(id=999, is_bot=True, first_name="Bot", username="cocwarbot", active_usernames=None)
+    bot._me = SimpleNamespace(
+        id=999, is_bot=True, first_name="Bot", username="cocwarbot", active_usernames=None
+    )
     coc = FakeCoc()
     dp = _dispatcher()
     # aiogram routers can be attached to a dispatcher only once per process,
@@ -205,13 +207,13 @@ async def test_language_switch(env):
     feed, db, _ = env
     # Private chat: Telegram language is used until the user picks one.
     out = await feed(msg_update("/help", chat_id=PLAYER_ID, user_id=PLAYER_ID, lang="ru-RU"))
-    assert "Привет" in out[0]
+    assert "Как пользоваться" in out[0]
 
     await feed(msg_update("/language", chat_id=PLAYER_ID, user_id=PLAYER_ID, lang="ru"))
     out = await feed(callback_update("l:en", chat_id=PLAYER_ID, user_id=PLAYER_ID))
     assert "English" in out[0]
     out = await feed(msg_update("/help", chat_id=PLAYER_ID, user_id=PLAYER_ID, lang="ru"))
-    assert "Hi! I'm Clan Warden" in out[0]
+    assert "How to use the bot" in out[0]
 
     # Group: only admins can switch.
     await feed(callback_update("l:ru", chat_id=GROUP_ID, user_id=PLAYER_ID))

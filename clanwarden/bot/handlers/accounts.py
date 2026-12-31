@@ -11,7 +11,8 @@ from __future__ import annotations
 
 import contextlib
 
-from aiogram import Router
+from aiogram import F, Router
+from aiogram.enums import ChatType
 from aiogram.exceptions import TelegramAPIError
 from aiogram.filters import Command, CommandObject
 from aiogram.types import CallbackQuery, Message
@@ -21,7 +22,7 @@ from clanwarden.bot.keyboards import UnlinkCb, unlink_menu
 from clanwarden.coc.client import CocApiError, CocClient, NotFound
 from clanwarden.coc.tags import normalize_tag
 from clanwarden.db import ChatSettings, Database
-from clanwarden.i18n import Translator
+from clanwarden.i18n import Translator, normalize_language
 from clanwarden.texts import e
 
 router = Router(name="accounts")
@@ -29,19 +30,31 @@ router = Router(name="accounts")
 MAX_LINKS_PER_USER = 10
 
 
+def _is_tag_message(text: str) -> bool:
+    """`#TAG`, `TAG` or `#TAG TOKEN` — but not an ordinary sentence."""
+    words = text.split()
+    return (
+        bool(words)
+        and normalize_tag(words[0]) is not None
+        and (len(words) == 1 or (len(words) == 2 and words[0].startswith("#")))
+    )
+
+
 @router.message(Command("link"))
+@router.message(F.chat.type == ChatType.PRIVATE, F.text.func(_is_tag_message))
 async def cmd_link(
     message: Message,
-    command: CommandObject,
     t: Translator,
     chat_settings: ChatSettings | None,
     db: Database,
     coc: CocClient,
+    command: CommandObject | None = None,
 ) -> None:
     user = message.from_user
     if not user:
         return
-    parts = (command.args or "").split()
+    # In private chat the tag alone is enough, without the command.
+    parts = ((command.args if command else message.text) or "").split()
     if not parts:
         await reply(message, t("link_usage"), chat_settings)
         return
@@ -97,8 +110,8 @@ async def cmd_link(
         clan=t("link_from_clan", clan=e(player.clan.name)) if player.clan else "",
         status=t("link_status_verified" if verified else "link_status_linked"),
     )
-    if is_group(message):
-        text += t("link_dm_hint")
+    # Someone who already gets private messages doesn't need to be sent to /start again.
+    text += t("link_ready" if await db.dm_recipients([user.id]) else "link_dm_hint")
     await reply(message, text, chat_settings)
 
 
@@ -143,10 +156,15 @@ async def cmd_notify(
     user = message.from_user
     if not user:
         return
-    if await db.toggle_dm_reminders(user.id):
-        text = t("notify_on")
+    if not await db.user_started(user.id):
+        # Reminders can't reach this player yet, so /notify means "turn on", never "off".
         if is_group(message):
-            text += t("notify_on_group_hint")
+            await reply(message, t("notify_need_start"), chat_settings)
+            return
+        await db.mark_user_started(user.id, normalize_language(user.language_code))
+        text = t("notify_on")
     else:
-        text = t("notify_off")
+        text = t("notify_on" if await db.toggle_dm_reminders(user.id) else "notify_off")
+    if not await db.user_links(user.id):
+        text += t("notify_need_link")
     await reply(message, text, chat_settings)

@@ -10,7 +10,7 @@ from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import JOIN_TRANSITION, ChatMemberUpdatedFilter, Command, CommandStart
 from aiogram.types import CallbackQuery, ChatMemberUpdated, Message
 
-from clanwarden.bot.helpers import is_admin, is_group, reply
+from clanwarden.bot.helpers import group_clans, is_admin, is_group, reply
 from clanwarden.bot.keyboards import LanguageCb, language_menu, main_menu
 from clanwarden.db import ChatSettings, Database
 from clanwarden.i18n import CATALOGS, LANGUAGE_NAMES, Translator, normalize_language
@@ -22,9 +22,11 @@ router = Router(name="common")
 async def cmd_start(
     message: Message, t: Translator, chat_settings: ChatSettings | None, db: Database
 ) -> None:
+    _, reserve = await group_clans(chat_settings, db)
     if is_group(message):
         if chat_settings and chat_settings.clan_tag:
-            await reply(message, t("menu_prompt"), chat_settings, reply_markup=main_menu(t, True))
+            markup = main_menu(t, True, bool(reserve))
+            await reply(message, t("menu_prompt"), chat_settings, reply_markup=markup)
         else:
             await reply(message, t("group_welcome"), chat_settings)
         return
@@ -32,18 +34,12 @@ async def cmd_start(
         # Telegram only lets a bot message a user first after they pressed /start.
         language = normalize_language(message.from_user.language_code)
         await db.mark_user_started(message.from_user.id, language)
-    await message.answer(t("help_private"), reply_markup=main_menu(t, False))
+    await message.answer(t("help_private"), reply_markup=main_menu(t, False, bool(reserve)))
 
 
-@router.message(Command("help"))
+@router.message(Command("help", "info"))
 async def cmd_help(message: Message, t: Translator, chat_settings: ChatSettings | None) -> None:
-    text = t("help_group") if is_group(message) else t("help_private") + "\n\n" + t("help_group")
-    await reply(message, text, chat_settings)
-
-
-@router.message(Command("info"))
-async def cmd_info(message: Message, t: Translator, chat_settings: ChatSettings | None) -> None:
-    await reply(message, t("info_text"), chat_settings)
+    await reply(message, t("help_group"), chat_settings)
 
 
 @router.message(Command("language"))
@@ -85,7 +81,8 @@ async def on_added_to_group(event: ChatMemberUpdated, db: Database) -> None:
     chat = await db.ensure_chat(event.chat.id)
     if language and not chat.language:
         await db.set_chat_language(event.chat.id, language)
-    await event.bot.send_message(event.chat.id, Translator(chat.language or language)("group_welcome"))
+    key = "help_group" if chat.clan_tag else "group_welcome"  # already set up: nothing to ask admins for
+    await event.bot.send_message(event.chat.id, Translator(chat.language or language)(key))
 
 
 # A separate router included last: only updates nobody else handled end up here.

@@ -27,7 +27,7 @@ STRINGS: dict[str, str] = {
     "all_attacked": "🎉 All attacks used!",
     "missed_title": "❗ Haven't attacked yet:",
     "missed_title_ended": "❗ Missed their attacks:",
-    "missed_unlinked": "<i>Not linked to Telegram: {n}. Link with /link #TAG</i>",
+    "missed_unlinked": "<i>Without a linked account: {n}. How to link: /help</i>",
     "prep_no_attacks": "It's preparation day — attacks aren't open yet.",
     # --- notifications ---
     "notify_prep": "🔎 <b>Opponent found!</b>\n{title}\n{timing}\n\nTime to check your war base and Clan Castle troops.",
@@ -43,45 +43,50 @@ STRINGS: dict[str, str] = {
     "cwl_table_title": "📊 <b>CWL standings</b> · season {season}",
     "cwl_table_note": "<i>Stars include +10 for each war win. Destruction is the total over all wars.</i>",
     # --- accounts ---
-    "accounts_none": "You haven't linked any accounts yet.\n\nLink one: <code>/link #TAG</code>\nThe tag is in your in-game profile, right under your name.",
+    "accounts_none": "I don't know your account yet.\n\nSend me your in-game tag in private chat, or write here: <code>/link #TAG</code>\nThe tag is in your profile, under your name.",
     "accounts_title": "👤 <b>Your accounts</b>",
     "acc_not_in_war": "    not in the current war",
     "acc_no_attacks": "    no attacks yet · {n} left",
     "acc_left": "    attacks left: {n}",
-    "acc_unverified_hint": "<i>▫️ — not verified. To prove ownership: /link #TAG TOKEN (the token is in the game: Settings → More Settings → API Token).</i>",
+    "acc_unverified_hint": "<i>✅ — verified account, ▫️ — regular. Reminders work for both.</i>",
     # --- help ---
     "help_group": (
-        "<b>Clan Warden</b> keeps an eye on your clan wars and reminds players to attack.\n\n"
-        "<b>War</b>\n"
-        "/war — current war or CWL round\n"
-        "/основа · /резерв — war of the main / reserve clan\n"
+        "❓ <b>How to use the bot</b>\n"
+        "\n"
+        "The easiest way is /menu: everything is on buttons.\n"
+        "\n"
+        "🔔 <b>To get reminders about your attacks</b>\n"
+        "1. Open the bot in private chat and press Start.\n"
+        "2. Send your in-game tag (it's under your name in the profile).\n"
+        "Done!\n"
+        "\n"
+        "⚔️ <b>Commands</b>\n"
+        "/osnova — main clan's war\n"
+        "/rezerv — reserve clan's war\n"
         "/missed — who hasn't attacked yet\n"
-        "/lvk — CWL round · /lvktab — group standings\n"
-        "/stats — player stats over recent wars (/stats cwl, /stats #TAG)\n\n"
-        "/warlog [N] — last wars: result, stars, destruction\n"
-        "<b>Accounts</b>\n"
-        "/link #TAG — link your game account\n"
-        "/unlink #TAG — unlink it\n"
-        "/me — my accounts and attacks\n"
-        "/notify — personal reminders on/off\n\n"
-        "<b>Group admins</b>\n"
-        "/setclan #TAG — connect a clan to this group\n"
-        "/settopic — work only in this topic\n"
-        "/settings — notifications and reminders\n"
-        "/setrules text — clan rules shown when a war starts\n"
-        "/checklinks — clan members without a linked account\n"
-        "/language — bot language\n\n"
-        "/menu — the same with buttons"
+        "/me — my attacks\n"
+        "/stats — player stats\n"
+        "/warlog — results of past wars\n"
+        "/lvk — CWL round, /lvktab — CWL standings\n"
+        "/notify — turn personal reminders off or on\n"
+        "\n"
+        "Use the Main and Reserve buttons under an answer to switch clans.\n"
+        "\n"
+        "🤖 <b>The bot posts to the group itself</b> when an opponent is found, the war starts, it's time to finish attacks, and the war ends. No attack reminders from 22:00 to 08:00 Kyiv time.\n"
+        "\n"
+        "🔧 <b>Admins</b>\n"
+        "/settings — settings on buttons\n"
+        "<code>/setrules text</code> — clan rules shown when a war starts\n"
+        "/checklinks — who hasn't linked an account (reserve clan: <code>/checklinks rezerv</code>)"
     ),
     "help_private": (
-        "👋 <b>Hi! I'm Clan Warden.</b>\n\n"
-        "I watch Clash of Clans wars for your clan: I post to the clan group when a war starts, remind everyone a few hours before the end with a list of who hasn't attacked, and post the results. I can also remind you personally.\n\n"
-        "<b>Getting started:</b>\n"
-        "1. Add me to your clan's group.\n"
-        "2. A group admin sends <code>/setclan #CLAN_TAG</code>.\n"
-        "3. Every player sends <code>/link #PLAYER_TAG</code> so I can mention them in reminders.\n\n"
-        "In private chat /war, /missed and /lvk use the clan of your linked account (or pass a tag: <code>/war #TAG</code>).\n\n"
-        "/help — all commands · /language — change language"
+        "👋 <b>Hi! I'm Clan Warden, I watch your clan's wars.</b>\n"
+        "\n"
+        "Send me your in-game tag, e.g. <code>#2PP</code>, and I'll remind you if you forget to attack. The tag is in your profile, under your name.\n"
+        "\n"
+        "Several accounts? Send the tags one by one.\n"
+        "\n"
+        "Use the buttons below to see the war. Turn reminders off: /notify"
     ),
     "group_welcome": (
         "👋 Hi everyone! I'll keep an eye on your clan wars.\n\n"
@@ -90,8 +95,8 @@ STRINGS: dict[str, str] = {
         "<b>Players:</b> link your accounts with <code>/link #TAG</code> so I can ping you when you have attacks left.\n\n"
         "All commands: /help"
     ),
-    "menu_prompt": "What would you like to see?",
-    "private_fallback": "I don't know that command. Try /menu or /help.",
+    "menu_prompt": "What would you like to see? Tap a button 👇",
+    "private_fallback": "I didn't get that 🤔 Tap /menu or send your in-game tag, e.g. <code>#2PP</code>.",
     # --- settings ---
     "settings_title": "⚙️ <b>Group settings</b>",
     "settings_clan": "Clan: {clan}",
@@ -116,10 +121,10 @@ STRINGS: dict[str, str] = {
     "btn_missed": "❗ Who hasn't attacked",
     "btn_cwl": "🏆 CWL",
     "btn_cwl_table": "📊 CWL standings",
-    "btn_me": "👤 My accounts",
+    "btn_me": "👤 My attacks",
     "btn_stats": "📈 Stats",
     "btn_settings": "⚙️ Settings",
-    "btn_help": "❓ Help",
+    "btn_help": "❓ How to use",
     "btn_refresh": "🔄 Refresh",
     "btn_menu": "« Menu",
     "btn_opt_remind": "Reminder",
@@ -135,10 +140,10 @@ STRINGS: dict[str, str] = {
     "err_maintenance": "🛠 Clash of Clans is under maintenance. Please try again later.",
     "err_rate_limited": "🐢 Too many requests to the game API. Please try again in a minute.",
     "err_api": "😵 The game API isn't responding. Please try again later.",
-    "err_bad_clan_tag": "Invalid clan tag. Example: <code>/war #2PP</code>",
+    "err_bad_clan_tag": "I didn't get which clan. Add <code>osnova</code> or <code>rezerv</code> after the command, or open /menu",
     "err_no_reserve": "No reserve clan is connected to this group. An admin can add one in the setup.",
     "err_no_clan": "No clan is connected to this group yet. An admin can do it: /setclan #TAG",
-    "err_which_clan": "I'm not sure which clan you mean. Link your account (/link #TAG) or pass a clan tag: <code>/war #TAG</code>",
+    "err_which_clan": "I don't know which clan to show. Send me your in-game tag, e.g. <code>#2PP</code>.",
     # --- views ---
     "not_in_war_long": "😴 The clan isn't in a war right now. As soon as matchmaking or preparation starts, it'll show up here.",
     "not_in_war": "😴 The clan isn't in a war right now.",
@@ -147,31 +152,25 @@ STRINGS: dict[str, str] = {
     "loading": "Loading…",
     "settings_admins_only": "Only group admins can change settings",
     # --- linking ---
-    "link_usage": (
-        "Usage: <code>/link #TAG</code>\n"
-        "The tag is in your in-game profile, right under your name.\n\n"
-        "To prove the account is yours: <code>/link #TAG TOKEN</code>, the token is in the game: "
-        "Settings → More Settings → API Token. Better send the token to me in private."
-    ),
-    "link_bad_tag": "That tag doesn't look right. Tags only use the characters 0289PYLQGRJCUV.",
+    "link_usage": "Send the command together with your tag:\n<code>/link #TAG</code>\n\nThe tag is in your profile, under your name. In private chat the tag alone is enough.",
+    "link_bad_tag": "That doesn't look like a tag. Open your in-game profile, tap the tag under your name, copy it and send it to me.",
     "player_not_found": "Player <code>{tag}</code> not found.",
     "token_invalid": "❌ That token didn't work. Tokens expire after a few minutes — grab a new one in the game.",
-    "link_taken": "<b>{name}</b> is already linked by someone else.\nIf it's your account, prove it: <code>/link #TAG TOKEN</code> (in private chat).",
+    "link_taken": "<b>{name}</b> is already linked by someone else.\nIf it's your account, send me the tag and the API token in private chat:\n<code>#TAG TOKEN</code>\nThe token is in the game: Settings → More Settings → API Token.",
     "link_limit": "You can link at most {n} accounts.",
     "link_done": "🔗 <b>{name}</b> (TH{th}){clan} {status}.",
     "link_from_clan": " from {clan}",
     "link_status_verified": "linked and ✅ verified",
     "link_status_linked": "linked",
-    "link_dm_hint": "\n\nTo get personal reminders, send me /start in private chat.",
+    "link_dm_hint": "\n\n🔔 One step left: open me in private chat and press Start, so I can remind you personally.",
     "unlink_done": "🗑 <code>{tag}</code> unlinked.",
     "unlink_not_yours": "That tag isn't linked to you.",
     "no_links": "You don't have any linked accounts.",
     "unlink_choose": "Which account do you want to unlink?",
     "not_your_account": "That's not your account",
     "unlinked_toast": "Unlinked",
-    "notify_on": "🔔 Personal reminders are on. I'll message you if you still have attacks near the end of a war.",
-    "notify_on_group_hint": "\nDon't forget to send me /start in private — Telegram won't let me message you first.",
-    "notify_off": "🔕 Personal reminders are off.",
+    "notify_on": "🔔 Personal reminders are on. I'll message you if you have attacks left near the end of a war.",
+    "notify_off": "🔕 Personal reminders are off. Turn them back on: /notify",
     # --- admin ---
     "group_only": "This command works in the clan group.",
     "admins_only": "Only group admins can use this command.",
@@ -201,10 +200,10 @@ STRINGS: dict[str, str] = {
     "stats_title": "📈 <b>{clan}</b> · wars counted: {n}",
     "stats_title_cwl": "📈 <b>{clan}</b> · CWL season {season}",
     "stats_record": "Record: <b>{wins}W</b> · {losses}L · {ties}D",
-    "stats_legend": "<i>⭐ stars · ★/atk average per attack · 💥 average destruction · ❗ missed</i>",
+    "stats_legend": "<i>⭐ stars (⌀ average per attack) · 💥 average destruction · ❗ missed attacks</i>",
     "stats_missed_title": "❗ <b>Missed attacks</b>",
     "stats_all_attacked": "🎉 Nobody missed an attack.",
-    "stats_empty": "📈 No finished wars recorded yet. Stats are collected from the moment the bot is connected to the clan.",
+    "stats_empty": "📈 No finished wars recorded yet: stats appear after the first war I see to the end. Results of older wars: /warlog",
     "stats_cwl_empty": "📈 No CWL wars recorded yet.",
     "stats_player_title": "📈 <b>{name}</b> <code>{tag}</code> · wars counted: {n}",
     "stats_player_totals": "⭐ {stars} · {avg} ★/atk · 💥 {destruction}% · 🔥 {triples} triples · ❗ {missed} missed",
@@ -212,47 +211,28 @@ STRINGS: dict[str, str] = {
     "stats_vs": "vs {name}",
     "stats_attacks": "attacks {used}/{allowed}",
     # --- bot command descriptions ---
-    "cmd_menu": "Menu",
-    "cmd_me": "My accounts and attacks",
-    "cmd_war": "Current war",
-    "cmd_missed": "Who hasn't attacked",
-    "cmd_lvk": "Clan War League round",
-    "cmd_lvktab": "CWL standings",
-    "cmd_link": "Link an account: /link #TAG",
-    "cmd_unlink": "Unlink an account",
-    "cmd_notify": "Personal reminders on/off",
-    "cmd_settings": "Settings (admins)",
-    "cmd_language": "Language",
-    "cmd_stats": "Player stats over recent wars",
-    "cmd_help": "Help",
-    "cmd_info": "What the bot can do",
-    "info_text": (
-        "📘 <b>Clan Warden — what the bot does</b>\n\n"
-        "<b>Automatic (no commands):</b>\n"
-        "🔎 <b>Opponent found</b> — on preparation day posts the opponent and time until battle.\n"
-        "🔥 <b>War started</b> — on battle day posts the start and the clan rules.\n"
-        "⏰ <b>Reminders</b> — a few hours before the end (default 3h) lists who hasn't attacked. Silent if everyone has.\n"
-        "🌙 <b>Quiet hours</b> — no reminders 22:00–08:00 Kyiv time.\n"
-        "🏁 <b>Results</b> — after the war: summary and who missed attacks.\n"
-        "👤 <b>Personal reminders</b> — private message to players who turned on /notify.\n"
-        "📊 <b>Stats</b> — the bot remembers the wars it has seen.\n\n"
-        "<b>Player commands:</b>\n"
-        "/основа — main clan's war\n"
-        "/резерв — reserve clan's war (Academy)\n"
-        "/war — current war or CWL round\n"
-        "/missed — who hasn't attacked\n"
-        "/lvk — CWL round · /lvktab — CWL standings\n"
-        "/stats — clan stats · /stats 1 — last war\n"
-        "/stats cwl — CWL season stats · /stats #TAG — one player\n"
-        "/warlog [N] — last wars: result, stars, destruction\n"
-        "/link #TAG · /link #TAG TOKEN · /unlink #TAG — accounts\n"
-        "/me — my accounts and attacks · /notify — personal reminders on/off\n\n"
-        "<b>Group admins:</b>\n"
-        "/settings · /setrules text · /checklinks · /settopic · /unsettopic\n\n"
-        "<i>The bot only reads Clash of Clans data and changes nothing in the game.</i>"
-    ),
-    "warlog_title": "📜 <b>War log {clan}</b> · last {n}",
-    "warlog_empty": "📜 The war log is empty or private. Make it public in the clan settings.",
-    "warlog_note": "<i>Clan totals only. The log does not keep per-player attacks.</i>",
-    "cmd_warlog": "Last wars log",
+    "cmd_menu": "Everything on buttons",
+    "cmd_me": "My attacks",
+    "cmd_missed": "Who hasn't attacked yet",
+    "cmd_link": "Link your account",
+    "cmd_notify": "Personal reminders: off / on",
+    "cmd_stats": "Player stats",
+    "cmd_help": "How to use",
+    "warlog_title": "📜 <b>{clan}</b> · last wars: {n}",
+    "warlog_empty": "📜 No past wars.",
+    "warlog_note": "<i>Who attacked how: /stats</i>",
+    # --- two clans, simpler player flow ---
+    "clan_main": "🏰 <b>MAIN CLAN</b>",
+    "clan_reserve": "🛡 <b>RESERVE CLAN</b>",
+    "btn_main": "🏰 Main",
+    "btn_reserve": "🛡 Reserve",
+    "btn_war_main": "⚔️ Main clan war",
+    "btn_war_reserve": "⚔️ Reserve clan war",
+    "btn_warlog": "📜 Past wars",
+    "link_ready": "\n\n🔔 Done! I'll remind you personally if you have attacks left near the end of a war.",
+    "notify_need_start": "First open me in private chat and press Start: Telegram won't let a bot message you first. Reminders will turn on by themselves.",
+    "notify_need_link": "\n\nI don't know your account yet. Send me your in-game tag in private chat, e.g. <code>#2PP</code>.",
+    "err_bad_player_tag": "I didn't get that. Examples:\n<code>/stats</code> — main clan\n<code>/stats rezerv</code> — reserve clan\n<code>/stats 1</code> — last war only\n<code>/stats #TAG</code> — one player",
+    "cmd_osnova": "Main clan's war",
+    "cmd_rezerv": "Reserve clan's war",
 }

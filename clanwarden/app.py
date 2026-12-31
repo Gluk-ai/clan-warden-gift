@@ -22,35 +22,9 @@ from clanwarden.services.wars import WarService
 
 log = logging.getLogger(__name__)
 
-PRIVATE_COMMANDS = (
-    "menu",
-    "info",
-    "me",
-    "war",
-    "missed",
-    "lvk",
-    "stats",
-    "link",
-    "unlink",
-    "notify",
-    "language",
-    "help",
-)
-GROUP_COMMANDS = (
-    "war",
-    "missed",
-    "lvk",
-    "lvktab",
-    "stats",
-    "warlog",
-    "me",
-    "link",
-    "menu",
-    "info",
-    "settings",
-    "language",
-    "help",
-)
+# Only what players need daily. Everything else works too and is reachable from /menu and /help.
+PRIVATE_COMMANDS = ("menu", "osnova", "rezerv", "missed", "me", "stats", "notify", "help")
+GROUP_COMMANDS = ("menu", "osnova", "rezerv", "missed", "me", "stats", "link", "help")
 
 
 def build_dispatcher(db: Database | None, coc: CocClient | None, wars: WarService | None) -> Dispatcher:
@@ -97,7 +71,9 @@ async def bootstrap_chat(db: Database, settings: Settings) -> None:
             )
         if settings.bootstrap_extra_clan_tag:
             await db.add_chat_clan(settings.bootstrap_chat_id, settings.bootstrap_extra_clan_tag)
-            log.info("Group %s also follows clan %s", settings.bootstrap_chat_id, settings.bootstrap_extra_clan_tag)
+            log.info(
+                "Group %s also follows clan %s", settings.bootstrap_chat_id, settings.bootstrap_extra_clan_tag
+            )
 
 
 async def run(settings: Settings) -> None:

@@ -10,8 +10,8 @@ from aiogram.filters import Command, CommandObject
 from aiogram.types import CallbackQuery, Message
 
 from clanwarden import texts
-from clanwarden.bot.handlers.war import clan_name
-from clanwarden.bot.helpers import api_error_key, is_admin, is_group, reply
+from clanwarden.bot.handlers.war import clan_from_arg, clan_name
+from clanwarden.bot.helpers import UserFacingError, api_error_key, is_admin, is_group, reply
 from clanwarden.bot.keyboards import (
     AUTODELETE_CYCLE,
     REMIND_HOURS_CYCLE,
@@ -170,7 +170,12 @@ async def on_settings(
 
 @router.message(Command("checklinks"))
 async def cmd_checklinks(
-    message: Message, t: Translator, chat_settings: ChatSettings | None, db: Database, coc: CocClient
+    message: Message,
+    command: CommandObject,
+    t: Translator,
+    chat_settings: ChatSettings | None,
+    db: Database,
+    coc: CocClient,
 ) -> None:
     if not await ensure_admin(message, t, chat_settings):
         return
@@ -178,7 +183,11 @@ async def cmd_checklinks(
         await reply(message, t("checklinks_need_clan"), chat_settings)
         return
     try:
-        clan = await coc.get_clan(chat_settings.clan_tag)
+        tag = await clan_from_arg(command.args, chat=chat_settings, user_id=None, db=db, coc=coc)
+        clan = await coc.get_clan(tag)
+    except UserFacingError as exc:
+        await reply(message, t(exc.key), chat_settings)
+        return
     except CocApiError as exc:
         await reply(message, t(api_error_key(exc)), chat_settings)
         return

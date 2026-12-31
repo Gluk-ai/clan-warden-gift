@@ -80,7 +80,7 @@ The clan's **war log must be public** (Clan → Edit), otherwise the API doesn't
 #### Updating
 
 ```bash
-docker compose pull && docker compose up -d
+git pull && docker compose up -d --build
 ```
 
 #### Without Docker
@@ -100,6 +100,8 @@ For a long-running setup, wrap it in a systemd service.
 
 | Command | Where | What it does |
 |---|---|---|
+| `/osnova` · `/rezerv` | anywhere | war of the group's main / reserve clan (`CLAN_TAG` / `EXTRA_CLAN_TAG`) |
+| `/warlog` | anywhere | results of past wars; `/warlog 10` |
 | `/war` | anywhere | current war or CWL round: score, attacks, time left |
 | `/missed` | anywhere | who hasn't used their attacks yet |
 | `/lvk` · `/lvktab` | anywhere | CWL round · group standings |
@@ -241,7 +243,7 @@ docker compose logs -f                                   # логи
 #### Обновление
 
 ```bash
-docker compose pull && docker compose up -d
+git pull && docker compose up -d --build
 ```
 
 #### Без Docker
@@ -261,6 +263,8 @@ python -m clanwarden
 
 | Команда | Где | Что делает |
 |---|---|---|
+| `/osnova` · `/rezerv` | везде | война основного / резервного клана группы (`CLAN_TAG` / `EXTRA_CLAN_TAG`) |
+| `/warlog` | везде | итоги прошлых войн; `/warlog 10` |
 | `/war` | везде | текущая война или раунд ЛВК: счёт, атаки, оставшееся время |
 | `/missed` | везде | кто ещё не провёл атаки |
 | `/lvk` · `/lvktab` | везде | раунд ЛВК · таблица группы |
