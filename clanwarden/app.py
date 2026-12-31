@@ -71,6 +71,10 @@ async def register_commands(bot: Bot) -> None:
             (PRIVATE_COMMANDS, BotCommandScopeAllPrivateChats()),
             (GROUP_COMMANDS, BotCommandScopeAllGroupChats()),
         ):
+            if language == "en":
+                # English clients get the default (Ukrainian) menu; drop an English one left over.
+                await bot.delete_my_commands(scope=scope, language_code=code)
+                continue
             commands = [BotCommand(command=name, description=t(f"cmd_{name}")) for name in names]
             await bot.set_my_commands(commands, scope=scope, language_code=code)
 
