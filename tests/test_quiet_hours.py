@@ -2,7 +2,7 @@
 
 from datetime import UTC, datetime
 
-from clanwarden.services.notifications import is_quiet, reminder_due, reminder_start
+from clanwarden.services.notifications import find_timezone, is_quiet, reminder_due, reminder_start
 
 
 def at(*parts: int) -> datetime:
@@ -38,3 +38,12 @@ def test_window_opening_in_early_morning_moves_to_the_previous_evening():
     assert reminder_start(end, 3) == at(2026, 12, 30, 18, 0)  # 20:00 Kyiv on 30 Dec
     assert reminder_due(at(2026, 12, 30, 19, 0), end, 3)
     assert not reminder_due(at(2026, 12, 31, 0, 30), end, 3)  # 02:30 Kyiv is quiet
+
+
+def test_time_zone_by_city():
+    assert find_timezone("Toronto") == "America/Toronto"
+    assert find_timezone(" new york ") == "America/New_York"
+    assert find_timezone("europe/warsaw") == "Europe/Warsaw"
+    assert find_timezone("Торонто") is None
+    assert find_timezone("GMT+5") is None  # the IANA sign is inverted
+    assert find_timezone("../etc/passwd") is None

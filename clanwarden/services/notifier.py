@@ -16,6 +16,7 @@ import asyncio
 import logging
 from collections import defaultdict
 from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from aiogram import Bot
 from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError, TelegramRetryAfter
@@ -26,6 +27,7 @@ from clanwarden.coc.models import War, WarState
 from clanwarden.db import ChatSettings, Database, Link
 from clanwarden.i18n import Translator
 from clanwarden.services.notifications import (
+    LOCAL_TZ,
     Event,
     dm_event_key,
     enabled_events,
@@ -158,13 +160,13 @@ class Notifier:
         if war.state is not WarState.IN_WAR or not war.end:
             return
         remind_hours = min(c.remind_hours for c in chats)
-        if not reminder_due(now, war.end, remind_hours):
-            return
-
         pending = [(m, links[m.tag]) for m in war.members_with_attacks_left() if m.tag in links]
         recipients = await self.db.dm_recipients(list({link.telegram_id for _, link in pending}))
         for member, link in pending:
             if link.telegram_id not in recipients:
+                continue
+            timezone = await self.db.user_timezone(link.telegram_id)
+            if not reminder_due(now, war.end, remind_hours, ZoneInfo(timezone) if timezone else LOCAL_TZ):
                 continue
             key = dm_event_key(member.tag)
             if key in await self.db.sent_events(link.telegram_id, war.key):

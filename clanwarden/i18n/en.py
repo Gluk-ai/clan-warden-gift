@@ -69,6 +69,7 @@ STRINGS: dict[str, str] = {
         "/warlog — results of past wars\n"
         "/lvk — CWL round, /lvktab — CWL standings\n"
         "/notify — turn personal reminders off or on\n"
+        "<code>/timezone Toronto</code> — your time zone for personal reminders\n"
         "/language — bot language\n"
         "\n"
         "Use the Main and Reserve buttons under an answer to switch clans.\n"
@@ -239,4 +240,7 @@ STRINGS: dict[str, str] = {
     "cmd_osnova": "Main clan's war",
     "cmd_rezerv": "Reserve clan's war",
     "backup_caption": "💾 Bot database backup, {date}. Keep this file: players' links can be restored from it. Don't forward it, it contains players' Telegram IDs.",
+    "timezone_set": "✅ Your time zone: <b>{zone}</b>, it's {time} for you now.\nNo personal reminders from 22:00 to 08:00 your time. The group stays on Kyiv time.",
+    "timezone_current": "🕒 Your time zone: <b>{zone}</b>, it's {time} now.\nChange it: <code>/timezone Toronto</code>",
+    "timezone_unknown": "I don't know that city. Send the nearest big city in English, for example <code>/timezone Toronto</code> or <code>/timezone Warsaw</code>.",
 }

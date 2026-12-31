@@ -1,6 +1,6 @@
 """End-to-end test of the notification loop: real database, stubbed Telegram and API."""
 
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
@@ -72,3 +72,25 @@ async def test_one_api_call_per_clan_for_many_chats(db):
     assert sorted(m[0] for m in bot.sent) == [-200, -100]
     # The finished war is saved to history once, not once per chat.
     assert (await db.war_record("#OURS", limit=10)).wars == 1
+
+
+async def test_personal_reminder_follows_the_players_time_zone(db):
+    # Ends 1 Jan 12:09 UTC = 14:09 Kyiv = 07:09 Toronto; with 6 hours: 08:09 Kyiv, but 01:09 in Toronto.
+    end = datetime(2027, 1, 1, 12, 9, tzinfo=UTC)
+    war = War.from_api(war_json(end_in=end - NOW))
+    await db.set_chat_clan(-100, "#OURS")
+    await db._update_chat(-100, "remind_hours", 6)
+    await db.save_link("#P2", 42, "Bob", verified=True)
+    await db.mark_user_started(42)
+    await db.set_user_timezone(42, "America/Toronto")
+    bot = FakeBot()
+    notifier = Notifier(bot, db, FakeWars([war]), interval=60)
+
+    async def reminded(*moment):
+        before = len(bot.sent)
+        await notifier.tick(now=datetime(*moment, tzinfo=UTC))
+        return [m[0] for m in bot.sent[before:] if "attack" in m[1].lower() or "атак" in m[1].lower()]
+
+    assert 42 not in await reminded(2027, 1, 1, 0, 50)  # 19:50 in Toronto
+    assert await reminded(2027, 1, 1, 1, 5) == [42]  # 20:05 in Toronto, the group is asleep
+    assert await reminded(2027, 1, 1, 6, 15) == [-100]  # 08:15 in Kyiv: the group only

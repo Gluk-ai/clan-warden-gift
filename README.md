@@ -110,6 +110,7 @@ For a long-running setup, wrap it in a systemd service.
 | `/link #TAG [TOKEN]` | anywhere | link an account (with a token, verified) |
 | `/unlink [#TAG]` | anywhere | unlink an account |
 | `/notify` | anywhere | personal reminders on/off |
+| `/timezone Toronto` | anywhere | your own time zone for personal reminders (default: Kyiv) |
 | `/language` | anywhere | bot language (for a group: admins only) |
 | `/menu` | anywhere | everything above as buttons |
 | `/setclan #TAG` | group, admin | connect a clan to the group |
@@ -287,6 +288,7 @@ python -m clanwarden
 | `/link #ТЕГ [ТОКЕН]` | везде | привязать аккаунт (с токеном — подтверждённо) |
 | `/unlink [#ТЕГ]` | везде | отвязать аккаунт |
 | `/notify` | везде | личные напоминания вкл/выкл |
+| `/timezone Toronto` | везде | свой часовой пояс для личных напоминаний (по умолчанию Киев) |
 | `/language` | везде | язык бота (в группе — только админы) |
 | `/menu` | везде | всё то же самое кнопками |
 | `/setclan #ТЕГ` | группа, админ | привязать клан к группе |

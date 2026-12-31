@@ -129,6 +129,8 @@ MIGRATIONS: list[str] = [
     # 6: user languages used to be copied from the Telegram app; forget those copies so
     # everyone starts from the default. /language sets a choice again.
     "UPDATE users SET language = NULL;",
+    # 7: a player's own time zone for personal reminders (NULL = the clan's, Kyiv)
+    "ALTER TABLE users ADD COLUMN timezone TEXT;",
 ]
 
 CHAT_TOGGLES = ("notify_prep", "notify_start", "notify_remind", "notify_end", "mention_players")
@@ -418,6 +420,23 @@ class Database:
     async def user_language(self, telegram_id: int) -> str | None:
         async with self.conn.execute(
             "SELECT language FROM users WHERE telegram_id = ?", (telegram_id,)
+        ) as cur:
+            row = await cur.fetchone()
+        return row[0] if row else None
+
+    async def set_user_timezone(self, telegram_id: int, timezone: str) -> None:
+        await self.conn.execute(
+            """
+            INSERT INTO users (telegram_id, timezone) VALUES (?, ?)
+            ON CONFLICT (telegram_id) DO UPDATE SET timezone = excluded.timezone
+            """,
+            (telegram_id, timezone),
+        )
+        await self.conn.commit()
+
+    async def user_timezone(self, telegram_id: int) -> str | None:
+        async with self.conn.execute(
+            "SELECT timezone FROM users WHERE telegram_id = ?", (telegram_id,)
         ) as cur:
             row = await cur.fetchone()
         return row[0] if row else None

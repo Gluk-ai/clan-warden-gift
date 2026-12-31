@@ -14,13 +14,14 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 from enum import StrEnum
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, available_timezones
 
 from clanwarden.coc.models import War, WarState
 from clanwarden.db import ChatSettings
 
 # Reminders are for people, so they respect the clan's local night. Kyiv time,
-# not the server's: the community lives there.
+# not the server's: the community lives there. A player abroad can set their own
+# zone for personal reminders with /timezone.
 LOCAL_TZ = ZoneInfo("Europe/Kyiv")
 QUIET_FROM_HOUR = 22  # no reminders from 22:00 ...
 QUIET_TO_HOUR = 8  # ... until 08:00
@@ -72,29 +73,40 @@ def plan_events(
     return events
 
 
-def is_quiet(moment: datetime) -> bool:
-    hour = moment.astimezone(LOCAL_TZ).hour
+def find_timezone(text: str) -> str | None:
+    """`Toronto`, `new york` or `America/Toronto` → the IANA name."""
+    wanted = "_".join(text.split()).lower()
+    # Etc/GMT+5 means UTC-5: the inverted sign would silently shift reminders the wrong way.
+    names = sorted(name for name in available_timezones() if not name.startswith("Etc/"))
+    for name in names:
+        if name.lower() == wanted:
+            return name
+    return next((name for name in names if name.lower().endswith("/" + wanted)), None)
+
+
+def is_quiet(moment: datetime, tz: ZoneInfo = LOCAL_TZ) -> bool:
+    hour = moment.astimezone(tz).hour
     return hour >= QUIET_FROM_HOUR or hour < QUIET_TO_HOUR
 
 
-def reminder_start(end: datetime, remind_hours: int) -> datetime:
+def reminder_start(end: datetime, remind_hours: int, tz: ZoneInfo = LOCAL_TZ) -> datetime:
     """When the reminder window opens.
 
     A window that would open at night moves to 20:00 of the evening before the
     war ends, so the last reminder isn't lost and nobody is woken up.
     """
     start = end - timedelta(hours=remind_hours)
-    if not is_quiet(start):
+    if not is_quiet(start, tz):
         return start
-    local = start.astimezone(LOCAL_TZ)
+    local = start.astimezone(tz)
     evening = local.replace(hour=EVENING_HOUR, minute=0, second=0, microsecond=0)
     if local.hour < QUIET_TO_HOUR:  # early morning: the evening was the day before
         evening -= timedelta(days=1)
     return evening.astimezone(UTC)
 
 
-def reminder_due(now: datetime, end: datetime, remind_hours: int) -> bool:
-    return reminder_start(end, remind_hours) <= now < end and not is_quiet(now)
+def reminder_due(now: datetime, end: datetime, remind_hours: int, tz: ZoneInfo = LOCAL_TZ) -> bool:
+    return reminder_start(end, remind_hours, tz) <= now < end and not is_quiet(now, tz)
 
 
 def enabled_events(chat: ChatSettings) -> set[Event]:

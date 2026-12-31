@@ -1,4 +1,4 @@
-"""Linking game accounts to Telegram: /link, /unlink, /notify.
+"""Linking game accounts to Telegram: /link, /unlink, /notify, /timezone.
 
 A link lets the bot mention a player in reminders and message them privately.
 So that nobody can "claim" someone else's tag, there are two levels:
@@ -10,6 +10,8 @@ So that nobody can "claim" someone else's tag, there are two levels:
 from __future__ import annotations
 
 import contextlib
+from datetime import UTC, datetime
+from zoneinfo import ZoneInfo
 
 from aiogram import F, Router
 from aiogram.enums import ChatType
@@ -23,6 +25,7 @@ from clanwarden.coc.client import CocApiError, CocClient, NotFound
 from clanwarden.coc.tags import normalize_tag
 from clanwarden.db import ChatSettings, Database
 from clanwarden.i18n import Translator
+from clanwarden.services.notifications import LOCAL_TZ, find_timezone
 from clanwarden.texts import e
 
 router = Router(name="accounts")
@@ -168,3 +171,25 @@ async def cmd_notify(
     if not await db.user_links(user.id):
         text += t("notify_need_link")
     await reply(message, text, chat_settings)
+
+
+@router.message(Command("timezone"))
+async def cmd_timezone(
+    message: Message, command: CommandObject, t: Translator, chat_settings: ChatSettings | None, db: Database
+) -> None:
+    """Personal reminders follow the player's own night; the group's stay on Kyiv time."""
+    user = message.from_user
+    if not user:
+        return
+    if command.args:
+        zone = find_timezone(command.args)
+        if not zone:
+            await reply(message, t("timezone_unknown"), chat_settings)
+            return
+        await db.set_user_timezone(user.id, zone)
+        key = "timezone_set"
+    else:
+        zone = await db.user_timezone(user.id) or LOCAL_TZ.key
+        key = "timezone_current"
+    now = datetime.now(UTC).astimezone(ZoneInfo(zone))
+    await reply(message, t(key, zone=e(zone), time=now.strftime("%H:%M")), chat_settings)

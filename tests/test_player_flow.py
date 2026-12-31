@@ -138,3 +138,11 @@ async def test_me_shows_accounts_in_both_clans(two_clans):
     out = await views.view_me(Translator("en"), Wars(), db, Coc(), PLAYER_ID)
     first, second = out.split("Second")
     assert "⭐3" in first and "⭐2" in second and "not in the current war" not in out
+
+
+async def test_player_sets_their_time_zone(two_clans):
+    feed, db = two_clans
+    assert "Europe/Kyiv" in (await feed(private("/timezone")))[0]
+    assert "America/Toronto" in (await feed(private("/timezone Toronto")))[0]
+    assert "Toronto" in (await feed(private("/timezone nowhere")))[0]  # an example, nothing saved
+    assert await db.user_timezone(PLAYER_ID) == "America/Toronto"
