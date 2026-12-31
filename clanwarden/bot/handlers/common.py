@@ -1,4 +1,4 @@
-"""/start, /help, /language and the greeting when the bot is added to a group."""
+"""/start, /info, /language and the greeting when the bot is added to a group."""
 
 from __future__ import annotations
 
@@ -37,7 +37,7 @@ async def cmd_start(
     await message.answer(t("help_private"), reply_markup=main_menu(t, False, bool(reserve)))
 
 
-@router.message(Command("help", "info"))
+@router.message(Command("info"))
 async def cmd_help(message: Message, t: Translator, chat_settings: ChatSettings | None) -> None:
     await reply(message, t("help_group"), chat_settings)
 

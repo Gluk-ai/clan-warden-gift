@@ -27,7 +27,7 @@ STRINGS: dict[str, str] = {
     "all_attacked": "🎉 All attacks used!",
     "missed_title": "❗ Haven't attacked yet:",
     "missed_title_ended": "❗ Missed their attacks:",
-    "missed_unlinked": "<i>Without a linked account: {n}. How to link: /help</i>",
+    "missed_unlinked": "<i>Without a linked account: {n}. How to link: /info</i>",
     "prep_no_attacks": "It's preparation day — attacks aren't open yet.",
     # --- notifications ---
     "notify_prep": "🔎 <b>Opponent found!</b>\n{title}\n{timing}\n\nTime to check your war base and Clan Castle troops.",
@@ -93,7 +93,7 @@ STRINGS: dict[str, str] = {
         "<b>Group admin:</b> connect your clan with <code>/setclan #CLAN_TAG</code>.\n"
         "If this group has topics, send /settopic in the topic I should use.\n\n"
         "<b>Players:</b> link your accounts with <code>/link #TAG</code> so I can ping you when you have attacks left.\n\n"
-        "All commands: /help"
+        "All commands: /info"
     ),
     "menu_prompt": "What would you like to see? Tap a button 👇",
     "private_fallback": "I didn't get that 🤔 Tap /menu or send your in-game tag, e.g. <code>#2PP</code>.",
@@ -217,7 +217,7 @@ STRINGS: dict[str, str] = {
     "cmd_link": "Link your account",
     "cmd_notify": "Personal reminders: off / on",
     "cmd_stats": "Player stats",
-    "cmd_help": "How to use",
+    "cmd_info": "How to use",
     "warlog_title": "📜 <b>{clan}</b> · last wars: {n}",
     "warlog_empty": "📜 No past wars.",
     "warlog_note": "<i>Who attacked how: /stats</i>",

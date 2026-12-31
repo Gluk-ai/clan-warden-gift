@@ -206,13 +206,13 @@ async def test_setclan_adopts_admin_language(env):
 async def test_language_switch(env):
     feed, db, _ = env
     # Private chat: Telegram language is used until the user picks one.
-    out = await feed(msg_update("/help", chat_id=PLAYER_ID, user_id=PLAYER_ID, lang="ru-RU"))
+    out = await feed(msg_update("/info", chat_id=PLAYER_ID, user_id=PLAYER_ID, lang="ru-RU"))
     assert "Как пользоваться" in out[0]
 
     await feed(msg_update("/language", chat_id=PLAYER_ID, user_id=PLAYER_ID, lang="ru"))
     out = await feed(callback_update("l:en", chat_id=PLAYER_ID, user_id=PLAYER_ID))
     assert "English" in out[0]
-    out = await feed(msg_update("/help", chat_id=PLAYER_ID, user_id=PLAYER_ID, lang="ru"))
+    out = await feed(msg_update("/info", chat_id=PLAYER_ID, user_id=PLAYER_ID, lang="ru"))
     assert "How to use the bot" in out[0]
 
     # Group: only admins can switch.

@@ -22,9 +22,9 @@ from clanwarden.services.wars import WarService
 
 log = logging.getLogger(__name__)
 
-# Only what players need daily. Everything else works too and is reachable from /menu and /help.
-PRIVATE_COMMANDS = ("menu", "osnova", "rezerv", "missed", "me", "stats", "notify", "help")
-GROUP_COMMANDS = ("menu", "osnova", "rezerv", "missed", "me", "stats", "link", "help")
+# Only what players need daily. Everything else works too and is reachable from /menu and /info.
+PRIVATE_COMMANDS = ("menu", "osnova", "rezerv", "missed", "me", "stats", "notify", "info")
+GROUP_COMMANDS = ("menu", "osnova", "rezerv", "missed", "me", "stats", "link", "info")
 
 
 def build_dispatcher(db: Database | None, coc: CocClient | None, wars: WarService | None) -> Dispatcher:
