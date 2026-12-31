@@ -27,7 +27,7 @@ PRIVATE_COMMANDS = (
     "me",
     "war",
     "missed",
-    "cwl",
+    "lvk",
     "stats",
     "link",
     "unlink",
@@ -38,8 +38,8 @@ PRIVATE_COMMANDS = (
 GROUP_COMMANDS = (
     "war",
     "missed",
-    "cwl",
     "lvk",
+    "lvktab",
     "stats",
     "me",
     "link",

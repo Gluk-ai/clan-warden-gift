@@ -1,4 +1,4 @@
-"""War commands and menu buttons: /war, /missed, /cwl, /lvk, /me, /menu."""
+"""War commands and menu buttons: /war, /missed, /lvk, /lvktab, /me, /menu."""
 
 from __future__ import annotations
 
@@ -60,9 +60,9 @@ async def render(
             return await views.view_war(t, wars, clan_tag)
         if action == "missed":
             return await views.view_missed(t, wars, db, clan_tag)
-        if action == "cwl":
-            return await views.view_cwl(t, wars, clan_tag)
         if action == "lvk":
+            return await views.view_cwl(t, wars, clan_tag)
+        if action == "lvktab":
             return await views.view_cwl_table(t, wars, clan_tag)
     except UserFacingError as exc:
         return t(exc.key)
@@ -100,7 +100,7 @@ async def clan_name(coc: CocClient, chat: ChatSettings) -> str | None:
     return None
 
 
-@router.message(Command("war", "missed", "cwl", "lvk", "me", "stats"))
+@router.message(Command("war", "missed", "lvk", "lvktab", "me", "stats"))
 async def cmd_war(
     message: Message,
     command: CommandObject,

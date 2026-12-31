@@ -56,7 +56,7 @@ STRINGS: dict[str, str] = {
         "/war — current war or CWL round\n"
         "/основа · /резерв — war of the main / reserve clan\n"
         "/missed — who hasn't attacked yet\n"
-        "/cwl — CWL round · /lvk — group standings\n"
+        "/lvk — CWL round · /lvktab — group standings\n"
         "/stats — player stats over recent wars (/stats cwl, /stats #TAG)\n\n"
         "<b>Accounts</b>\n"
         "/link #TAG — link your game account\n"
@@ -79,7 +79,7 @@ STRINGS: dict[str, str] = {
         "1. Add me to your clan's group.\n"
         "2. A group admin sends <code>/setclan #CLAN_TAG</code>.\n"
         "3. Every player sends <code>/link #PLAYER_TAG</code> so I can mention them in reminders.\n\n"
-        "In private chat /war, /missed and /cwl use the clan of your linked account (or pass a tag: <code>/war #TAG</code>).\n\n"
+        "In private chat /war, /missed and /lvk use the clan of your linked account (or pass a tag: <code>/war #TAG</code>).\n\n"
         "/help — all commands · /language — change language"
     ),
     "group_welcome": (
@@ -215,8 +215,8 @@ STRINGS: dict[str, str] = {
     "cmd_me": "My accounts and attacks",
     "cmd_war": "Current war",
     "cmd_missed": "Who hasn't attacked",
-    "cmd_cwl": "Clan War League round",
-    "cmd_lvk": "CWL standings",
+    "cmd_lvk": "Clan War League round",
+    "cmd_lvktab": "CWL standings",
     "cmd_link": "Link an account: /link #TAG",
     "cmd_unlink": "Unlink an account",
     "cmd_notify": "Personal reminders on/off",

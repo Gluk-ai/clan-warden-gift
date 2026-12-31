@@ -102,7 +102,7 @@ For a long-running setup, wrap it in a systemd service.
 |---|---|---|
 | `/war` | anywhere | current war or CWL round: score, attacks, time left |
 | `/missed` | anywhere | who hasn't used their attacks yet |
-| `/cwl` · `/lvk` | anywhere | CWL round · group standings |
+| `/lvk` · `/lvktab` | anywhere | CWL round · group standings |
 | `/stats` | anywhere | player stats over the last 10 wars; `/stats 20`, `/stats cwl` (current CWL season), `/stats #TAG` (one player) |
 | `/me` | anywhere | my accounts and my attacks in the current war |
 | `/link #TAG [TOKEN]` | anywhere | link an account (with a token, verified) |
@@ -116,7 +116,7 @@ For a long-running setup, wrap it in a systemd service.
 | `/setrules text` | group, admin | clan rules shown when a war starts |
 | `/checklinks` | group, admin | clan members who haven't linked their account |
 
-In private chat, `/war`, `/missed` and `/cwl` use the clan of your linked account, or pass a tag: `/war #TAG`.
+In private chat, `/war`, `/missed` and `/lvk` use the clan of your linked account, or pass a tag: `/war #TAG`.
 
 ### Configuration
 
@@ -263,7 +263,7 @@ python -m clanwarden
 |---|---|---|
 | `/war` | везде | текущая война или раунд ЛВК: счёт, атаки, оставшееся время |
 | `/missed` | везде | кто ещё не провёл атаки |
-| `/cwl` · `/lvk` | везде | раунд ЛВК · таблица группы |
+| `/lvk` · `/lvktab` | везде | раунд ЛВК · таблица группы |
 | `/stats` | везде | статистика игроков за последние 10 войн; `/stats 20`, `/stats cwl` (текущий сезон ЛВК), `/stats #ТЕГ` (один игрок) |
 | `/me` | везде | мои аккаунты и мои атаки в текущей войне |
 | `/link #ТЕГ [ТОКЕН]` | везде | привязать аккаунт (с токеном — подтверждённо) |
@@ -277,7 +277,7 @@ python -m clanwarden
 | `/setrules текст` | группа, админ | правила клана, бот покажет их в начале войны |
 | `/checklinks` | группа, админ | кто из клана не привязал аккаунт |
 
-В личке `/war`, `/missed` и `/cwl` работают для клана вашего привязанного аккаунта, либо укажите тег: `/war #ТЕГ`.
+В личке `/war`, `/missed` и `/lvk` работают для клана вашего привязанного аккаунта, либо укажите тег: `/war #ТЕГ`.
 
 ### Переменные окружения
 
