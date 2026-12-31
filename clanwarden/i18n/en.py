@@ -224,4 +224,29 @@ STRINGS: dict[str, str] = {
     "cmd_language": "Language",
     "cmd_stats": "Player stats over recent wars",
     "cmd_help": "Help",
+    "cmd_info": "What the bot can do",
+    "info_text": (
+        "📘 <b>Clan Warden — what the bot does</b>\n\n"
+        "<b>Automatic (no commands):</b>\n"
+        "🔎 <b>Opponent found</b> — on preparation day posts the opponent and time until battle.\n"
+        "🔥 <b>War started</b> — on battle day posts the start and the clan rules.\n"
+        "⏰ <b>Reminders</b> — a few hours before the end (default 3h) lists who hasn't attacked. Silent if everyone has.\n"
+        "🌙 <b>Quiet hours</b> — no reminders 22:00–08:00 Kyiv time.\n"
+        "🏁 <b>Results</b> — after the war: summary and who missed attacks.\n"
+        "👤 <b>Personal reminders</b> — private message to players who turned on /notify.\n"
+        "📊 <b>Stats</b> — the bot remembers the wars it has seen.\n\n"
+        "<b>Player commands:</b>\n"
+        "/основа — main clan's war\n"
+        "/резерв — reserve clan's war (Academy)\n"
+        "/war — current war or CWL round\n"
+        "/missed — who hasn't attacked\n"
+        "/lvk — CWL round · /lvktab — CWL standings\n"
+        "/stats — clan stats · /stats 1 — last war\n"
+        "/stats cwl — CWL season stats · /stats #TAG — one player\n"
+        "/link #TAG · /link #TAG TOKEN · /unlink #TAG — accounts\n"
+        "/me — my accounts and attacks · /notify — personal reminders on/off\n\n"
+        "<b>Group admins:</b>\n"
+        "/settings · /setrules text · /checklinks · /settopic · /unsettopic\n\n"
+        "<i>The bot only reads Clash of Clans data and changes nothing in the game.</i>"
+    ),
 }

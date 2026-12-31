@@ -41,6 +41,11 @@ async def cmd_help(message: Message, t: Translator, chat_settings: ChatSettings 
     await reply(message, text, chat_settings)
 
 
+@router.message(Command("info"))
+async def cmd_info(message: Message, t: Translator, chat_settings: ChatSettings | None) -> None:
+    await reply(message, t("info_text"), chat_settings)
+
+
 @router.message(Command("language"))
 async def cmd_language(message: Message, t: Translator, chat_settings: ChatSettings | None) -> None:
     if is_group(message) and not await is_admin(message.bot, message, message.from_user):

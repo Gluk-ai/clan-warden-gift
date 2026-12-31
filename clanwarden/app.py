@@ -24,6 +24,7 @@ log = logging.getLogger(__name__)
 
 PRIVATE_COMMANDS = (
     "menu",
+    "info",
     "me",
     "war",
     "missed",
@@ -44,6 +45,7 @@ GROUP_COMMANDS = (
     "me",
     "link",
     "menu",
+    "info",
     "settings",
     "language",
     "help",
