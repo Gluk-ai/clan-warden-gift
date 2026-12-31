@@ -88,6 +88,9 @@ async def bootstrap_chat(db: Database, settings: Settings) -> None:
                 settings.bootstrap_chat_id,
                 settings.bootstrap_clan_tag,
             )
+        if settings.bootstrap_extra_clan_tag:
+            await db.add_chat_clan(settings.bootstrap_chat_id, settings.bootstrap_extra_clan_tag)
+            log.info("Group %s also follows clan %s", settings.bootstrap_chat_id, settings.bootstrap_extra_clan_tag)
 
 
 async def run(settings: Settings) -> None:

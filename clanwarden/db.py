@@ -9,7 +9,7 @@ each migration is a step that runs exactly once.
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -115,6 +115,15 @@ MIGRATIONS: list[str] = [
         fetched_at TEXT NOT NULL,
         body       TEXT NOT NULL,
         PRIMARY KEY (war_key, clan_tag)
+    );
+    """,
+    # 5: a group can follow more than one clan (a main clan and its reserve).
+    # chats.clan_tag stays the primary clan; extra clans live here.
+    """
+    CREATE TABLE chat_clans (
+        chat_id   INTEGER NOT NULL,
+        clan_tag  TEXT NOT NULL,
+        PRIMARY KEY (chat_id, clan_tag)
     );
     """,
 ]
@@ -290,14 +299,31 @@ class Database:
 
     async def delete_chat(self, chat_id: int) -> None:
         await self.conn.execute("DELETE FROM chats WHERE chat_id = ?", (chat_id,))
+        await self.conn.execute("DELETE FROM chat_clans WHERE chat_id = ?", (chat_id,))
+        await self.conn.commit()
+
+    async def add_chat_clan(self, chat_id: int, clan_tag: str) -> None:
+        """Make a group follow one more clan. Idempotent."""
+        await self.conn.execute(
+            "INSERT OR IGNORE INTO chat_clans (chat_id, clan_tag) VALUES (?, ?)", (chat_id, clan_tag)
+        )
         await self.conn.commit()
 
     async def configured_chats(self) -> list[ChatSettings]:
+        """One entry per (group, clan). A group with two clans shows up twice,
+        with the same settings and a different clan_tag; the notifier groups by clan."""
         async with self.conn.execute("SELECT * FROM chats WHERE clan_tag IS NOT NULL") as cur:
-            return [ChatSettings.from_row(r) for r in await cur.fetchall()]
+            chats = [ChatSettings.from_row(r) for r in await cur.fetchall()]
+        async with self.conn.execute(
+            "SELECT c.*, x.clan_tag AS extra_tag FROM chat_clans x JOIN chats c USING (chat_id)"
+        ) as cur:
+            extras = [replace(ChatSettings.from_row(r), clan_tag=r["extra_tag"]) for r in await cur.fetchall()]
+        return chats + extras
 
     async def tracked_clans(self) -> list[str]:
-        async with self.conn.execute("SELECT DISTINCT clan_tag FROM chats WHERE clan_tag IS NOT NULL") as cur:
+        async with self.conn.execute(
+            "SELECT clan_tag FROM chats WHERE clan_tag IS NOT NULL UNION SELECT clan_tag FROM chat_clans"
+        ) as cur:
             return [r[0] for r in await cur.fetchall()]
 
     # --- account links ---

@@ -60,7 +60,8 @@ def war_title(t: Translator, war: War, round_number: int | None = None) -> str:
     else:
         kind = t("kind_war")
     size = f"{war.team_size}×{war.team_size}"
-    return f"<b>{e(war.clan.name)}</b> vs <b>{e(war.opponent.name)}</b> · {kind}, {size}"
+    # The tag is shown too: two clans of one group can share a name.
+    return f"<b>{e(war.clan.name)}</b> <code>{e(war.clan.tag)}</code> vs <b>{e(war.opponent.name)}</b> · {kind}, {size}"
 
 
 def _score(t: Translator, war: War) -> str:

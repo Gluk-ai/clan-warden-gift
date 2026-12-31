@@ -51,6 +51,8 @@ class Settings:
     bootstrap_chat_id: int | None
     bootstrap_clan_tag: str | None
     bootstrap_thread_id: int | None
+    # Optional second clan for the same group (e.g. the reserve clan).
+    bootstrap_extra_clan_tag: str | None = None
 
 
 def load_settings(env_file: str | os.PathLike | None = ".env") -> Settings:
@@ -73,6 +75,14 @@ def load_settings(env_file: str | os.PathLike | None = ".env") -> Settings:
         if not clan_tag:
             raise ConfigError("CLAN_TAG is not a valid tag")
 
+    extra_tag = _get("EXTRA_CLAN_TAG")
+    if extra_tag:
+        extra_tag = normalize_tag(extra_tag)
+        if not extra_tag:
+            raise ConfigError("EXTRA_CLAN_TAG is not a valid tag")
+        if not clan_tag:
+            raise ConfigError("EXTRA_CLAN_TAG needs CLAN_TAG: the group's main clan")
+
     poll_interval = _get_int("POLL_INTERVAL_SECONDS", 120)
     if poll_interval < 30:
         raise ConfigError("POLL_INTERVAL_SECONDS cannot be less than 30 seconds")
@@ -87,4 +97,5 @@ def load_settings(env_file: str | os.PathLike | None = ".env") -> Settings:
         bootstrap_chat_id=_get_int("GROUP_CHAT_ID"),
         bootstrap_clan_tag=clan_tag,
         bootstrap_thread_id=_get_int("GROUP_THREAD_ID"),
+        bootstrap_extra_clan_tag=extra_tag or None,
     )
