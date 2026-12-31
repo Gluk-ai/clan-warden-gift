@@ -126,6 +126,9 @@ MIGRATIONS: list[str] = [
         PRIMARY KEY (chat_id, clan_tag)
     );
     """,
+    # 6: user languages used to be copied from the Telegram app; forget those copies so
+    # everyone starts from the default. /language sets a choice again.
+    "UPDATE users SET language = NULL;",
 ]
 
 CHAT_TOGGLES = ("notify_prep", "notify_start", "notify_remind", "notify_end", "mention_players")
@@ -381,21 +384,17 @@ class Database:
 
     # --- users ---
 
-    async def mark_user_started(self, telegram_id: int, language: str | None = None) -> None:
+    async def mark_user_started(self, telegram_id: int) -> None:
         """The user pressed /start in private chat, so the bot may message them first.
 
         This also turns reminders back on: they get switched off when a player blocks the bot.
-        Their Telegram language is remembered unless they picked one explicitly.
         """
         await self.conn.execute(
             """
-            INSERT INTO users (telegram_id, started_bot, language) VALUES (?, 1, ?)
-            ON CONFLICT (telegram_id) DO UPDATE SET
-                started_bot = 1,
-                dm_reminders = 1,
-                language = COALESCE(users.language, excluded.language)
+            INSERT INTO users (telegram_id, started_bot) VALUES (?, 1)
+            ON CONFLICT (telegram_id) DO UPDATE SET started_bot = 1, dm_reminders = 1
             """,
-            (telegram_id, language),
+            (telegram_id,),
         )
         await self.conn.commit()
 

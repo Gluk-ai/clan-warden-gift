@@ -168,6 +168,10 @@ async def env(tmp_path):
         await dp.feed_update(bot, update)
         return session.texts()[before:]
 
+    # These tests read English texts; the default is Ukrainian.
+    for user_id in (PLAYER_ID, 3, 77):
+        await db.set_user_language(user_id, "en")
+
     yield feed, db, session
     await db.close()
 
@@ -192,23 +196,19 @@ async def test_group_setup_and_war_flow(env):
     assert "Bob" in out[0] and "Alice" not in out[0]
 
 
-async def test_setclan_adopts_admin_language(env):
+@pytest.mark.parametrize("telegram_language", ["en", "ru", "uk", None])
+async def test_new_users_and_groups_get_ukrainian(env, telegram_language):
     feed, db, _ = env
-    out = await feed(msg_update("/setclan #2PP", chat_id=GROUP_ID, user_id=ADMIN_ID, lang="ru"))
-    assert "Группа привязана" in out[0]
-    assert (await db.get_chat(GROUP_ID)).language == "ru"
-
-    # From now on the group gets Russian regardless of who writes.
-    out = await feed(msg_update("/war", chat_id=GROUP_ID, user_id=PLAYER_ID, lang="en"))
-    assert "День атак" in out[0]
+    new_user = 555
+    out = await feed(msg_update("/start", chat_id=new_user, user_id=new_user, lang=telegram_language))
+    assert "Привіт" in out[0]
+    assert await db.dm_recipients([new_user]) == {new_user: None}
+    out = await feed(msg_update("/setclan #2PP", chat_id=GROUP_ID, user_id=ADMIN_ID, lang=telegram_language))
+    assert "Групу підключено" in out[0]
 
 
 async def test_language_switch(env):
     feed, db, _ = env
-    # Private chat: Telegram language is used until the user picks one.
-    out = await feed(msg_update("/info", chat_id=PLAYER_ID, user_id=PLAYER_ID, lang="ru-RU"))
-    assert "Как пользоваться" in out[0]
-
     await feed(msg_update("/language", chat_id=PLAYER_ID, user_id=PLAYER_ID, lang="ru"))
     out = await feed(callback_update("l:en", chat_id=PLAYER_ID, user_id=PLAYER_ID))
     assert "English" in out[0]
@@ -278,7 +278,7 @@ async def test_private_start_marks_user(env):
     feed, db, _ = env
     out = await feed(msg_update("/start", chat_id=PLAYER_ID, user_id=PLAYER_ID, lang="ru"))
     assert "Clan Warden" in out[0]
-    assert await db.dm_recipients([PLAYER_ID]) == {PLAYER_ID: "ru"}
+    assert await db.dm_recipients([PLAYER_ID]) == {PLAYER_ID: "en"}
 
     out = await feed(msg_update("hello", chat_id=PLAYER_ID, user_id=PLAYER_ID))
     assert "/menu" in out[0]

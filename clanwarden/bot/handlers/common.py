@@ -13,7 +13,7 @@ from aiogram.types import CallbackQuery, ChatMemberUpdated, Message
 from clanwarden.bot.helpers import group_clans, is_admin, is_group, reply
 from clanwarden.bot.keyboards import LanguageCb, language_menu, main_menu
 from clanwarden.db import ChatSettings, Database
-from clanwarden.i18n import CATALOGS, LANGUAGE_NAMES, Translator, normalize_language
+from clanwarden.i18n import CATALOGS, LANGUAGE_NAMES, Translator
 
 router = Router(name="common")
 
@@ -32,8 +32,7 @@ async def cmd_start(
         return
     if message.from_user:
         # Telegram only lets a bot message a user first after they pressed /start.
-        language = normalize_language(message.from_user.language_code)
-        await db.mark_user_started(message.from_user.id, language)
+        await db.mark_user_started(message.from_user.id)
     await message.answer(t("help_private"), reply_markup=main_menu(t, False, bool(reserve)))
 
 
@@ -76,13 +75,9 @@ async def on_language(query: CallbackQuery, callback_data: LanguageCb, db: Datab
 async def on_added_to_group(event: ChatMemberUpdated, db: Database) -> None:
     if event.chat.type not in (ChatType.GROUP, ChatType.SUPERGROUP):
         return
-    # Greet in the language of whoever added the bot, and remember it for the group.
-    language = normalize_language(event.from_user.language_code if event.from_user else None)
     chat = await db.ensure_chat(event.chat.id)
-    if language and not chat.language:
-        await db.set_chat_language(event.chat.id, language)
     key = "help_group" if chat.clan_tag else "group_welcome"  # already set up: nothing to ask admins for
-    await event.bot.send_message(event.chat.id, Translator(chat.language or language)(key))
+    await event.bot.send_message(event.chat.id, Translator(chat.language)(key))
 
 
 # A separate router included last: only updates nobody else handled end up here.

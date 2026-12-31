@@ -29,7 +29,7 @@ You run it on your own server with a single command: `docker compose up -d`.
 - **Account verification:** nobody can claim someone else's tag; ownership is proven with the API token from the game settings.
 - **Reliable:** delivered notifications are journaled in the database, so a restart never duplicates "The war has started!" and never misses a reminder.
 - **Clear errors:** a private war log, a wrong API key IP, or game maintenance — people see what happened and what to do.
-- **English and Russian:** each group and each user picks a language; the bot defaults to the user's Telegram language.
+- **English and Russian:** plus Ukrainian, the default in this fork; each group and each user can switch with `/language`.
 
 ### What it looks like
 
@@ -71,7 +71,7 @@ docker compose logs -f                                   # logs
 #### 4. Connect your clan
 
 1. Add the bot to your clan's Telegram group.
-2. A group admin sends `/setclan #CLAN_TAG`. The group language is taken from that admin's Telegram language; change it any time with `/language`.
+2. A group admin sends `/setclan #CLAN_TAG`. The bot speaks Ukrainian; change the language any time with `/language`.
 3. If the group uses topics, send `/settopic` in the topic the bot should use.
 4. Players link their accounts with `/link #PLAYER_TAG`. To get personal reminders, they also send `/start` to the bot in private.
 
@@ -192,7 +192,7 @@ Self-hosted **Telegram-бот для кланов Clash of Clans** (тг бот 
 - **Подтверждение аккаунта:** чужой тег нельзя «занять», владение подтверждается API-токеном из настроек игры.
 - **Надёжность:** журнал отправленных уведомлений хранится в базе, поэтому после перезапуска бот не дублирует «Война началась!» и не пропускает напоминание.
 - **Понятные ошибки:** закрытый журнал войн, неверный IP ключа, техобслуживание — человек видит, что случилось и что делать.
-- **Русский и английский:** язык выбирается для каждой группы и каждого пользователя, по умолчанию берётся язык Telegram.
+- **Русский и английский:** плюс украинский, он в этом форке по умолчанию; группа и каждый пользователь могут сменить язык через `/language`.
 
 ### Как это выглядит
 
@@ -234,7 +234,7 @@ docker compose logs -f                                   # логи
 #### 4. Подключение к клану
 
 1. Добавьте бота в Telegram-группу клана.
-2. Админ группы пишет `/setclan #ТЕГ_КЛАНА`. Язык группы берётся из языка Telegram этого админа, сменить его можно в любой момент через `/language`.
+2. Админ группы пишет `/setclan #ТЕГ_КЛАНА`. Бот говорит по-украински, сменить язык можно в любой момент через `/language`.
 3. Если в группе включены темы, напишите `/settopic` в теме, где должен работать бот.
 4. Игроки привязывают аккаунты: `/link #ТЕГ_ИГРОКА`. Чтобы получать личные напоминания, нужно ещё один раз написать боту `/start` в личку.
 

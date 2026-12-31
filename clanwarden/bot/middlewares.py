@@ -7,7 +7,7 @@ from aiogram import BaseMiddleware
 from aiogram.types import CallbackQuery, Message, TelegramObject, User
 
 from clanwarden.db import ChatSettings, Database
-from clanwarden.i18n import Translator, normalize_language
+from clanwarden.i18n import Translator
 
 # Setup commands work in any topic — otherwise the bot could never be moved to another topic.
 SETUP_COMMANDS = ("/settopic", "/unsettopic", "/setclan", "/settings", "/language")
@@ -47,7 +47,6 @@ class ChatContextMiddleware(BaseMiddleware):
             language = chat_settings.language
         else:
             language = await db.user_language(user.id) if user else None
-            language = language or normalize_language(user.language_code if user else None)
 
         data["chat_settings"] = chat_settings
         data["t"] = Translator(language)

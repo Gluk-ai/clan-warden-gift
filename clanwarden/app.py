@@ -16,7 +16,7 @@ from clanwarden.bot.middlewares import ChatContextMiddleware
 from clanwarden.coc.client import CocClient
 from clanwarden.config import Settings
 from clanwarden.db import Database
-from clanwarden.i18n import CATALOGS, DEFAULT_LANGUAGE, Translator
+from clanwarden.i18n import CATALOGS, Translator
 from clanwarden.services.notifier import Notifier
 from clanwarden.services.wars import WarService
 
@@ -39,21 +39,17 @@ def build_dispatcher(db: Database | None, coc: CocClient | None, wars: WarServic
 
 
 async def register_commands(bot: Bot) -> None:
-    """Publish the command list shown in Telegram's "/" menu, in every supported language."""
-    for language in CATALOGS:
-        t = Translator(language)
-        # Commands without language_code are the fallback for all other languages.
-        code = None if language == DEFAULT_LANGUAGE else language
-        for names, scope in (
-            (PRIVATE_COMMANDS, BotCommandScopeAllPrivateChats()),
-            (GROUP_COMMANDS, BotCommandScopeAllGroupChats()),
-        ):
-            if language == "en":
-                # English clients get the default (Ukrainian) menu; drop an English one left over.
-                await bot.delete_my_commands(scope=scope, language_code=code)
-                continue
-            commands = [BotCommand(command=name, description=t(f"cmd_{name}")) for name in names]
-            await bot.set_my_commands(commands, scope=scope, language_code=code)
+    """Publish Telegram's "/" menu: one Ukrainian list for everybody."""
+    t = Translator()
+    for names, scope in (
+        (PRIVATE_COMMANDS, BotCommandScopeAllPrivateChats()),
+        (GROUP_COMMANDS, BotCommandScopeAllGroupChats()),
+    ):
+        commands = [BotCommand(command=name, description=t(f"cmd_{name}")) for name in names]
+        await bot.set_my_commands(commands, scope=scope)
+        # Telegram keeps per-language lists published by older versions, and they would win.
+        for language in CATALOGS:
+            await bot.delete_my_commands(scope=scope, language_code=language)
 
 
 async def bootstrap_chat(db: Database, settings: Settings) -> None:

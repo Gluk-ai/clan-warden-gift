@@ -69,6 +69,7 @@ STRINGS: dict[str, str] = {
         "/warlog — results of past wars\n"
         "/lvk — CWL round, /lvktab — CWL standings\n"
         "/notify — turn personal reminders off or on\n"
+        "/language — bot language\n"
         "\n"
         "Use the Main and Reserve buttons under an answer to switch clans.\n"
         "\n"

@@ -10,7 +10,9 @@ from __future__ import annotations
 
 from clanwarden.i18n import en, ru, uk
 
-DEFAULT_LANGUAGE = "uk"  # the group this fork serves; users can still switch via /language
+# Everyone gets Ukrainian until they pick another language with /language. The Telegram app language is
+# ignored on purpose: many Ukrainian players keep it in English or Russian.
+DEFAULT_LANGUAGE = "uk"
 
 CATALOGS: dict[str, dict[str, str]] = {
     "en": en.STRINGS,
@@ -19,14 +21,6 @@ CATALOGS: dict[str, dict[str, str]] = {
 }
 
 LANGUAGE_NAMES = {code: catalog["language_name"] for code, catalog in CATALOGS.items()}
-
-
-def normalize_language(code: str | None) -> str | None:
-    """Map a Telegram ``language_code`` ('ru', 'en-US', 'uk') to a supported language."""
-    if not code:
-        return None
-    base = code.lower().split("-")[0]
-    return base if base in CATALOGS else None
 
 
 class Translator:

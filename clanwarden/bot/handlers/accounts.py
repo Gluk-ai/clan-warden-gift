@@ -22,7 +22,7 @@ from clanwarden.bot.keyboards import UnlinkCb, unlink_menu
 from clanwarden.coc.client import CocApiError, CocClient, NotFound
 from clanwarden.coc.tags import normalize_tag
 from clanwarden.db import ChatSettings, Database
-from clanwarden.i18n import Translator, normalize_language
+from clanwarden.i18n import Translator
 from clanwarden.texts import e
 
 router = Router(name="accounts")
@@ -161,7 +161,7 @@ async def cmd_notify(
         if is_group(message):
             await reply(message, t("notify_need_start"), chat_settings)
             return
-        await db.mark_user_started(user.id, normalize_language(user.language_code))
+        await db.mark_user_started(user.id)
         text = t("notify_on")
     else:
         text = t("notify_on" if await db.toggle_dm_reminders(user.id) else "notify_off")

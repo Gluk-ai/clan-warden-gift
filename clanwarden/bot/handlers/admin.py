@@ -23,7 +23,7 @@ from clanwarden.bot.keyboards import (
 from clanwarden.coc.client import CocApiError, CocClient
 from clanwarden.coc.tags import normalize_tag
 from clanwarden.db import CHAT_TOGGLES, ChatSettings, Database
-from clanwarden.i18n import Translator, normalize_language
+from clanwarden.i18n import Translator
 from clanwarden.texts import e
 
 router = Router(name="admin")
@@ -64,12 +64,6 @@ async def cmd_setclan(
         return
 
     await db.set_chat_clan(message.chat.id, clan.tag)
-    # First-time setup: pick up the admin's Telegram language as the group's language.
-    admin_language = normalize_language(message.from_user.language_code) if message.from_user else None
-    if chat_settings and not chat_settings.language and admin_language:
-        await db.set_chat_language(message.chat.id, admin_language)
-        t = Translator(admin_language)
-
     text = t("setclan_done", name=e(clan.name), tag=e(clan.tag), members=len(clan.members))
     if not clan.war_log_public:
         text += t("setclan_private_log")
