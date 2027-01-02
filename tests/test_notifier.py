@@ -162,11 +162,16 @@ async def test_unknown_result_blames_nobody(db, answer):
     bot = await _war_ends_while_the_bot_is_down(db, known, timedelta(hours=11))  # 01:00 in Kyiv
     assert len(bot.sent) == 1 and bot.silent == [True]
     assert "невідомий" in bot.sent[0][1]
-    # The result turns up later: the group was already told that the war isn't counted.
-    wars = WarService(OpponentsClient(_from_their_side(war_json("warEnded", end_in=timedelta(hours=1)))))
-    notifier, chats = Notifier(bot, db, wars, interval=60), await db.configured_chats()
-    assert await notifier._missed_ends("#OURS", set(), chats, NOW + timedelta(hours=12)) == []
     assert await db.attendance("#OURS", 5) == []
+    # The result turns up later, as the message promised: it is added without another message.
+    wars = WarService(OpponentsClient(_from_their_side(war_json("warEnded", end_in=timedelta(hours=1)))))
+
+    async def no_wars(clan_tag):
+        return []
+
+    wars.active_wars = no_wars
+    await Notifier(bot, db, wars, interval=60).tick(now=NOW + timedelta(hours=12))
+    assert len(bot.sent) == 1 and len(await db.attendance("#OURS", 5)) == 1
 
 
 async def test_missed_end_of_a_cwl_war_keeps_its_season(db):
