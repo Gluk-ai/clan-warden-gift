@@ -5,10 +5,11 @@ import unicodedata
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError
 
-from clanwarden.bot.helpers import group_clans, is_admin
+from clanwarden.bot.helpers import group_clans, is_admin, rich
 from clanwarden.coc.client import CocApiError, CocClient
 from clanwarden.db import ChatSettings, Database
 from clanwarden.i18n import Translator
+from clanwarden.texts import clean_name, fold, grid
 
 
 def present(member) -> bool:
@@ -21,17 +22,16 @@ def key(name: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFKC", name).casefold() if c.isalnum())
 
 
-def match(member, links, roster: dict[str, str]) -> str:
+def match(member, links, roster: dict[str, str]) -> tuple[str, str, str]:
     user = member.user
     label = getattr(member, "tag", None) or getattr(member, "custom_title", None)
-    name = " ".join(user.full_name.split())
-    if label:
-        name += " / " + " ".join(label.split())
+    name = clean_name(user.full_name)
     linked = [link.player_tag for link in links if link.player_tag in roster]
     if linked:
-        return f"🔗 {name} → " + ", ".join(f"{roster[tag]} {tag}" for tag in linked)
+        players = [clean_name(unicodedata.normalize("NFKC", roster[tag])) for tag in linked]
+        return "audit_linked", name, "<br>".join(players)
     if links:
-        return f"⚠️ {name} → " + ", ".join(link.player_tag for link in links)
+        return "audit_missing", name, "<br>".join(clean_name(link.player_tag) for link in links)
     lookup = label or user.full_name
     normalized = key(lookup)
     hits = [
@@ -41,8 +41,30 @@ def match(member, links, roster: dict[str, str]) -> str:
     ]
     if len(hits) == 1:
         tag, nick = hits[0]
-        return f"🟡 {name} → {nick} {tag}"
-    return f"❓ {name}"
+        return "audit_similar", name, f"{clean_name(nick)}<br>{clean_name(tag)}"
+    return "audit_unknown", name, clean_name(label or "–")
+
+
+def report_pages(t: Translator, rows: list[tuple[str, str, str]], total: int, errors: int):
+    page = f"<p><b>{t('btn_audit')}</b><br>{t('audit_count', n=len(rows), total=total)}</p>"
+    if errors:
+        page += f"<p>{t('audit_errors', errors=errors)}</p>"
+    if len(rows) + 1 < total:
+        page += f"<p>{t('audit_partial')}</p>"
+    for status in ("audit_missing", "audit_unknown", "audit_similar", "audit_linked"):
+        people = sorted([[name, player] for kind, name, player in rows if kind == status])
+        if not people:
+            continue
+        title = t(status, n=len(people))
+        column = t("audit_label" if status == "audit_unknown" else "stats_col_player")
+        for start in range(0, len(people), 25):
+            table = grid(["Telegram", column], people[start : start + 25], left=0)
+            block = fold(title, table) if status == "audit_linked" else f"<p><b>{title}</b></p>{table}"
+            if len(page.encode()) + len(block.encode()) > 30000:
+                yield page
+                page = f"<p><b>{t('btn_audit')}</b></p>"
+            page += block
+    yield page
 
 
 async def send_audit(
@@ -83,20 +105,9 @@ async def send_audit(
             rows.append(match(member, await db.user_links(uid), roster))
     if not await is_admin(bot, chat.chat_id, next((a.user for a in admins if a.user.id == admin_id), None)):
         return t("admins_only")
-    page = (
-        t("btn_audit")
-        + "\n"
-        + t("audit_count", n=len(rows), total=total, errors=errors)
-        + "\n"
-        + t("audit_key")
-    )
     try:
-        for row in sorted(rows, key=lambda r: "⚠❓🟡🔗".index(r[0])):
-            if len(page) + len(row) > 3500:
-                await bot.send_message(admin_id, page, parse_mode=None, disable_web_page_preview=True)
-                page = t("btn_audit")
-            page += "\n" + row
-        await bot.send_message(admin_id, page, parse_mode=None, disable_web_page_preview=True)
+        for page in report_pages(t, rows, total, errors):
+            await bot.send_rich_message(admin_id, rich(page))
     except TelegramAPIError:
         return t("audit_dm")
     return t("audit_sent")
