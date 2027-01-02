@@ -17,7 +17,7 @@ from aiogram.types import (
 )
 
 from clanwarden.bot.handlers import accounts, admin, common, kicked, war
-from clanwarden.bot.middlewares import ChatContextMiddleware
+from clanwarden.bot.middlewares import ChatContextMiddleware, clean_command
 from clanwarden.coc.client import CocClient
 from clanwarden.config import Settings
 from clanwarden.db import Database
@@ -43,6 +43,7 @@ def build_dispatcher(db: Database | None, coc: CocClient | None, wars: WarServic
     dp = Dispatcher(db=db, coc=coc, wars=wars)
     middleware = ChatContextMiddleware()
     dp.message.outer_middleware(middleware)
+    dp.message.middleware(clean_command)
     dp.callback_query.outer_middleware(middleware)
     dp.include_routers(
         common.router, war.router, accounts.router, admin.router, kicked.router, common.fallback_router

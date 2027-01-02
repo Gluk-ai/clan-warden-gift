@@ -381,13 +381,16 @@ async def test_group_leads_to_the_private_chat_and_start_knows_the_account(env):
 
     await db.set_chat_clan(GROUP_ID, "#2PP")
 
+    def latest():
+        return next(c for c in reversed(session.calls) if isinstance(c, (SendMessage, SendRichMessage)))
+
     def urls():
-        markup = getattr(session.calls[-1], "reply_markup", None)
+        markup = latest().reply_markup
         return [b.url for row in markup.inline_keyboard for b in row if b.url] if markup else []
 
     out = await feed(msg_update("/link@cocwarbot", chat_id=GROUP_ID, user_id=PLAYER_ID))
     assert "/checklinks" in out[0] and "Start" in out[0] and "/link #TAG" not in out[0]
-    assert "Message the bot" in session.calls[-1].reply_markup.inline_keyboard[0][0].text
+    assert "Message the bot" in latest().reply_markup.inline_keyboard[0][0].text
     assert urls() == ["https://t.me/cocwarbot?start=1"]
     await feed(msg_update("/link #2PP", chat_id=GROUP_ID, user_id=PLAYER_ID))
     assert urls() == ["https://t.me/cocwarbot?start=1"]
@@ -507,3 +510,32 @@ async def test_clan_aliases_osnova_and_rezerv(env):
     await db.add_chat_clan(GROUP_ID, "#RESERVE")
     out = await feed(msg_update("/war резерв", chat_id=GROUP_ID, user_id=PLAYER_ID))
     assert "Battle day" in out[0]
+
+
+async def test_command_cleanup_is_scoped_and_independent(env, monkeypatch):
+    from unittest.mock import Mock
+
+    feed, db, session = env
+    await db.set_chat_clan(GROUP_ID, "#2PP")
+    await db.set_chat_number(GROUP_ID, "autodelete_min", 5)
+    schedule = Mock()
+    monkeypatch.setattr("clanwarden.bot.helpers.schedule_delete", schedule)
+
+    def deletes():
+        return [c.message_id for c in session.calls if isinstance(c, DeleteMessage)]
+
+    for text in ("hello", "/unknown", "/war@otherbot"):
+        await feed(msg_update(text, chat_id=GROUP_ID, user_id=PLAYER_ID))
+    await feed(msg_update("/menu", chat_id=PLAYER_ID, user_id=PLAYER_ID))
+    assert not deletes() and not schedule.called
+    command = msg_update("/menu@cocwarbot", chat_id=GROUP_ID, user_id=PLAYER_ID)
+    await feed(command)
+    assert deletes() == [command.message.message_id]
+    assert schedule.call_args.args[1] == 300
+    await feed(msg_update("/unsettopic", chat_id=GROUP_ID, user_id=ADMIN_ID))
+    assert schedule.call_args.args[1] == 5
+    await feed(callback_update("s:delete_commands", chat_id=GROUP_ID, user_id=ADMIN_ID))
+    assert not (await db.get_chat(GROUP_ID)).delete_commands
+    before = deletes()
+    await feed(msg_update("/stats", chat_id=GROUP_ID, user_id=PLAYER_ID))
+    assert deletes() == before and schedule.call_args.args[1] == 300

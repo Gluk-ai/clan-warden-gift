@@ -19,7 +19,7 @@ from aiogram.types import (
 
 from clanwarden import texts
 from clanwarden.bot import views
-from clanwarden.bot.audit import present, send_audit
+from clanwarden.bot.audit import confirm_roll, present, send_audit
 from clanwarden.bot.handlers.war import clan_name
 from clanwarden.bot.helpers import api_error_key, group_clans, is_admin, is_group, reply
 from clanwarden.bot.keyboards import (
@@ -81,7 +81,7 @@ async def cmd_setclan(
     text = t("setclan_done", name=e(clan.name), tag=e(clan.tag), members=len(clan.members))
     if not clan.war_log_public:
         text += t("setclan_private_log")
-    await reply(message, text, chat_settings)
+    await reply(message, text, chat_settings, brief=clan.war_log_public)
 
 
 @router.message(Command("settopic"))
@@ -94,7 +94,7 @@ async def cmd_settopic(
         await reply(message, t("settopic_need_topic"), chat_settings)
         return
     await db.set_chat_thread(message.chat.id, message.message_thread_id)
-    await reply(message, t("settopic_done"), chat_settings)
+    await reply(message, t("settopic_done"), chat_settings, brief=True)
 
 
 @router.message(Command("unsettopic"))
@@ -104,7 +104,7 @@ async def cmd_unsettopic(
     if not await ensure_admin(message, t, chat_settings):
         return
     await db.set_chat_thread(message.chat.id, None)
-    await reply(message, t("unsettopic_done"), chat_settings)
+    await reply(message, t("unsettopic_done"), chat_settings, brief=True)
 
 
 @router.message(Command("setrules"))
@@ -121,13 +121,13 @@ async def cmd_setrules(
         return
     if rules in ("-", "–", "—"):
         await db.set_chat_rules(message.chat.id, None)
-        await reply(message, t("rules_cleared"), chat_settings)
+        await reply(message, t("rules_cleared"), chat_settings, brief=True)
         return
     if len(rules) > MAX_RULES_LENGTH:
         await reply(message, t("rules_too_long", n=MAX_RULES_LENGTH), chat_settings)
         return
     await db.set_chat_rules(message.chat.id, rules)
-    await reply(message, t("rules_saved", rules=e(rules)), chat_settings)
+    await reply(message, t("rules_saved", rules=e(rules)), chat_settings, brief=True)
 
 
 @router.message(Command("settings"))
@@ -177,8 +177,6 @@ async def rollcall(message: Message, t: Translator, chat_settings: ChatSettings 
     )
     await message.answer(t("roll_prompt"), reply_markup=keyboard)
     await db.mark_sent(message.chat.id, ROLLCALL, roll_key(message, label))
-    with contextlib.suppress(TelegramAPIError):
-        await message.delete()
 
 
 def roll_key(message: Message, label: str) -> str:
@@ -194,6 +192,7 @@ async def roll_response(
         return
     if roll_key(message, message.text) not in await db.sent_events(message.chat.id, ROLLCALL):
         return
+    await confirm_roll(db, message.chat.id, message.from_user, message.sender_tag)
     # Telegram needs the original reply target to hide only the sender’s keyboard.
     try:
         confirmation = await message.reply(
@@ -207,8 +206,11 @@ async def roll_response(
 
 
 @router.callback_query(F.data == "roll")
-async def check_in(query: CallbackQuery, t: Translator, chat_settings: ChatSettings | None) -> None:
-    # Group middleware records the sender before dispatching the callback.
+async def check_in(
+    query: CallbackQuery, t: Translator, chat_settings: ChatSettings | None, db: Database
+) -> None:
+    if chat_settings and chat_settings.clan_tag:
+        await confirm_roll(db, chat_settings.chat_id, query.from_user, None)
     await query.answer(t("roll_done" if chat_settings and chat_settings.clan_tag else "err_no_clan"))
 
 
@@ -287,7 +289,7 @@ async def cmd_audit(
         await reply(message, t("audit_dm"), chat_settings)
         return
     result = await send_audit(message.bot, message.from_user.id, chat_settings, db, coc, t)
-    await reply(message, result, chat_settings)
+    await reply(message, result, chat_settings, brief=result == t("audit_sent"))
 
 
 @router.message(Command("health"))
@@ -332,7 +334,7 @@ async def on_settings(
     if action == "audit":
         await query.answer()
         result = await send_audit(message.bot, query.from_user.id, chat, db, coc, t)
-        await message.answer(result)
+        await reply(message, result, chat, brief=result == t("audit_sent"))
         return
     if action == "health":
         with contextlib.suppress(TelegramBadRequest):

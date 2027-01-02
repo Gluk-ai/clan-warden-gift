@@ -137,7 +137,7 @@ async def cmd_link(
         private_group or (player.clan and player.clan.tag in await db.tracked_clans())
     ):
         markup = main_menu(t, False)
-    await reply(message, text, chat_settings, reply_markup=markup)
+    await reply(message, text, chat_settings, brief=ready, reply_markup=markup)
 
 
 async def _may_unlink(message: Message, chat: ChatSettings | None, link: Link, db: Database) -> bool:
@@ -170,7 +170,7 @@ async def cmd_unlink(
             tag, link.telegram_id, even_verified=link.telegram_id == user.id
         )
         text = t("unlink_done", tag=e(tag)) if removed else t("unlink_not_yours")
-        await reply(message, text, chat_settings)
+        await reply(message, text, chat_settings, brief=bool(removed))
         return
 
     links = await db.user_links(user.id)
@@ -212,7 +212,7 @@ async def cmd_notify(
         text = t("notify_on" if await db.toggle_dm_reminders(user.id) else "notify_off")
     if not await db.user_links(user.id):
         text += t("notify_need_link")
-    await reply(message, text, chat_settings)
+    await reply(message, text, chat_settings, brief=True)
 
 
 @router.message(Command("timezone"))

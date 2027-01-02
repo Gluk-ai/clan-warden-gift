@@ -153,6 +153,8 @@ MIGRATIONS: list[str] = [
         name TEXT NOT NULL, nick TEXT NOT NULL, user_id INTEGER,
         UNIQUE(chat_id,name,nick), UNIQUE(chat_id,user_id)
     );""",
+    # 12: command cleanup is independent of the reply timer.
+    "ALTER TABLE chats ADD COLUMN delete_commands INTEGER NOT NULL DEFAULT 1;",
 ]
 
 ROLLCALL = "rollcall"  # persistent keyboards can outlive the notification journal
@@ -166,6 +168,7 @@ CHAT_TOGGLES = (
     "notify_end",
     "notify_raid",
     "mention_players",
+    "delete_commands",
 )
 
 
@@ -181,6 +184,7 @@ class ChatSettings:
     notify_end: bool
     notify_raid: bool
     mention_players: bool
+    delete_commands: bool
     autodelete_min: int
     rules: str | None
     language: str | None
@@ -198,6 +202,7 @@ class ChatSettings:
             notify_end=bool(row["notify_end"]),
             notify_raid=bool(row["notify_raid"]),
             mention_players=bool(row["mention_players"]),
+            delete_commands=bool(row["delete_commands"]),
             autodelete_min=row["autodelete_min"],
             rules=row["rules"],
             language=row["language"],
