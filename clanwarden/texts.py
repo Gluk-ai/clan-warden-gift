@@ -242,21 +242,29 @@ def clan_stats(
     )
     lines = [title, t("stats_record", wins=record.wins, losses=record.losses, ties=record.ties), ""]
 
-    ranked = sorted(players, key=lambda p: (p.stars, p.avg_destruction), reverse=True)
-    for place, p in enumerate(ranked[:MAX_STATS_ROWS], start=1):
-        line = f"{place}. {e(p.name)} — ⭐{p.stars} (⌀{p.avg_stars:.1f}) · 💥{p.avg_destruction:.0f}%"
-        if p.missed:
-            line += f" · ❗{p.missed}"
-        lines.append(line)
+    # Names go last: emoji and wide letters in them would shift any column to the right.
+    # Players without a single attack are only in the missed list below.
+    ranked = sorted(
+        (p for p in players if p.attacks_used), key=lambda p: (p.stars, p.avg_destruction), reverse=True
+    )
+    if ranked:
+        rows = [f" №   ★   ⌀   %  {t('stats_col_player')}"]
+        rows += [
+            f"{place:>2} {p.stars:>3} {p.avg_stars:.1f} {p.avg_destruction:>3.0f}  {e(p.name)}"
+            for place, p in enumerate(ranked[:MAX_STATS_ROWS], start=1)
+        ]
+        lines += ["<pre>" + "\n".join(rows) + "</pre>", t("stats_legend")]
 
-    missed = sorted((p for p in players if p.missed), key=lambda p: p.missed, reverse=True)
+    missed: dict[tuple[int, int], list[str]] = {}
+    for p in sorted(players, key=lambda p: (-p.missed, p.attacks_allowed))[:MAX_STATS_ROWS]:
+        if p.missed:
+            missed.setdefault((p.missed, p.attacks_allowed), []).append(e(p.name))
     lines.append("")
     if missed:
         lines.append(t("stats_missed_title"))
-        lines += [f"• {e(p.name)} — {p.missed}/{p.attacks_allowed}" for p in missed[:MAX_STATS_ROWS]]
+        lines += [f"<b>{n}/{allowed}</b>: {', '.join(names)}" for (n, allowed), names in missed.items()]
     else:
         lines.append(t("stats_all_attacked"))
-    lines.append("\n" + t("stats_legend"))
     return "\n".join(lines)
 
 
