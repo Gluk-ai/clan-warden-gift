@@ -90,7 +90,7 @@ STRINGS: dict[str, str] = {
         "🔧 <b>Admins</b>\n"
         "/settings — settings on buttons\n"
         "/checklinks — who hasn't linked an account\n"
-        "<code>/kick name reason</code> — add to the blacklist\n"
+        "/kick — add a player to the blacklist (it explains how)\n"
         "/kicked — the blacklist\n"
         "<code>/setrules text</code> — clan rules shown when a war starts\n"
         "<code>/setclan #TAG</code> — connect a clan\n"
@@ -293,7 +293,7 @@ STRINGS: dict[str, str] = {
     # --- kicked players ---
     "kicked_in_war": "⛔ <b>Kicked before, now in this war:</b> {names}",
     "kicked_next_round": "⛔ <b>Kicked before, now in the next CWL round:</b> {names}",
-    "kick_usage": "⛔ <b>Remember a kicked player</b>\n<code>/kick name reason</code> or <code>/kick #TAG reason</code>\n\nThe list is only for those who attack badly or skip attacks. I will ask about them myself when they leave the clan.\n\nThe reason is optional. If the player comes back and gets into a war, I will mark them ⛔ on preparation day.\nList: /kicked\n\nThere may be buttons below with players who skipped attacks.",
+    "kick_usage": "⛔ <b>Remember a kicked player</b>\nWrite the player's name and why they were kicked, for example:\n<code>/kick Bob skips attacks</code>\nA tag works instead of a name: <code>/kick #2PP skips attacks</code>\n\nThe list is only for those who attack badly or skip attacks. I will ask about them myself when they leave the clan.\n\nThe reason is optional. If the player comes back and gets into a war, I will mark them ⛔ on preparation day.\nList: /kicked\n\nThere may be buttons below with players who skipped attacks.",
     "kick_choose": "Who exactly?",
     "kick_unknown": "I couldn't find that player. Send a part of the name or the tag: <code>/kick #TAG reason</code>",
     "kick_done": "⛔ Remembered: <b>{name}</b>. If they get into a war, I will mark them on preparation day.\nI don't kick anybody in the game itself, clan leaders do.\nList: /kicked",
