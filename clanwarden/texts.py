@@ -439,7 +439,7 @@ def links_page(t: Translator, clan_name: str, members: list[tuple[str, str]], li
     )
     title = t("checklinks_title", clan=e(clan_name))
     count = t("checklinks_count", linked=done, missing=len(members) - done)
-    return f"<p>{title}<br>{count}</p>{table}<footer>{t('checklinks_hint')}</footer>"
+    return f"<p>{title}<br>{count}</p>{table}"
 
 
 # --- time zone ---

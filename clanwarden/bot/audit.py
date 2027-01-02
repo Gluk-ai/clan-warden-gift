@@ -4,8 +4,10 @@ import unicodedata
 
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError
+from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 from clanwarden.bot.helpers import group_clans, is_admin, rich
+from clanwarden.bot.keyboards import MergeHintCb
 from clanwarden.coc.client import CocApiError, CocClient
 from clanwarden.db import ChatSettings, Database
 from clanwarden.i18n import Translator
@@ -22,7 +24,7 @@ def key(name: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFKC", name).casefold() if c.isalnum())
 
 
-def match(member, links, roster: dict[str, str]) -> tuple[str, str, str]:
+def match(member, links, roster: dict[str, str], hint: str | None = None) -> tuple[str, str, str]:
     user = member.user
     label = getattr(member, "tag", None) or getattr(member, "custom_title", None)
     name = clean_name(user.full_name)
@@ -32,7 +34,10 @@ def match(member, links, roster: dict[str, str]) -> tuple[str, str, str]:
         return "audit_linked", name, "<br>".join(players)
     if links:
         return "audit_missing", name, "<br>".join(clean_name(link.player_tag) for link in links)
-    lookup = label or user.full_name
+    return nickname_row(name, hint or label or user.full_name, roster)
+
+
+def nickname_row(name: str, lookup: str, roster: dict[str, str]) -> tuple[str, str, str]:
     normalized = key(lookup)
     hits = [
         (tag, nick)
@@ -42,17 +47,21 @@ def match(member, links, roster: dict[str, str]) -> tuple[str, str, str]:
     if len(hits) == 1:
         tag, nick = hits[0]
         return "audit_similar", name, f"{clean_name(nick)}<br>{clean_name(tag)}"
-    return "audit_unknown", name, clean_name(label or "–")
+    return "audit_unknown", name, clean_name(lookup) if clean_name(lookup) != name else "–"
 
 
-def report_pages(t: Translator, rows: list[tuple[str, str, str]], total: int, errors: int):
+def report_pages(t: Translator, rows: list[tuple[str, str, str]], total: int, errors: int, manual=()):
     page = f"<p><b>{t('btn_audit')}</b><br>{t('audit_count', n=len(rows), total=total)}</p>"
     if errors:
         page += f"<p>{t('audit_errors', errors=errors)}</p>"
     if len(rows) + 1 < total:
         page += f"<p>{t('audit_partial')}</p>"
-    for status in ("audit_missing", "audit_unknown", "audit_similar", "audit_linked"):
-        people = sorted([[name, player] for kind, name, player in rows if kind == status])
+    for status in ("audit_missing", "audit_unknown", "audit_manual", "audit_similar", "audit_linked"):
+        people = (
+            list(manual)
+            if status == "audit_manual"
+            else sorted([[name, player] for kind, name, player in rows if kind == status])
+        )
         if not people:
             continue
         title = t(status, n=len(people))
@@ -92,7 +101,13 @@ async def send_audit(
     except TelegramAPIError:
         return t("audit_admin")
     ids = await db.audit_ids(chat.chat_id)
-    ids.update(a.user.id for a in admins if not a.user.is_bot)
+    for admin in admins:
+        if not admin.user.is_bot and admin.user.id not in ids:
+            await db.observe_member(chat.chat_id, admin.user.id)
+            ids.add(admin.user.id)
+    hints = await db.audit_hints(chat.chat_id)
+    assigned = {uid: (entry, nick) for entry, _, nick, uid in hints if uid is not None}
+    candidates = {}
     rows = []
     errors = 0
     for uid in sorted(ids):
@@ -102,12 +117,50 @@ async def send_audit(
             errors += 1
             continue
         if present(member) and not member.user.is_bot:
-            rows.append(match(member, await db.user_links(uid), roster))
+            links = await db.user_links(uid)
+            if uid in assigned:
+                entry, nick = assigned[uid]
+                kind, name, player = match(member, links, roster, nick)
+                rows.append((kind, f"{entry} · {name}", player))
+            else:
+                rows.append(match(member, links, roster))
+                label = getattr(member, "tag", None) or getattr(member, "custom_title", None)
+                candidates[uid] = (
+                    member.user.full_name,
+                    label or "",
+                    [roster[link.player_tag] for link in links if link.player_tag in roster],
+                )
     if not await is_admin(bot, chat.chat_id, next((a.user for a in admins if a.user.id == admin_id), None)):
         return t("admins_only")
     try:
-        for page in report_pages(t, rows, total, errors):
+        manual = []
+        buttons = InlineKeyboardBuilder()
+        for entry, name, nick, uid in hints:
+            if uid is not None:
+                continue
+            kind, _, player = nickname_row("", nick, roster)
+            mark = "🟡" if kind == "audit_similar" else "❓"
+            manual.append([f"{entry} · {clean_name(name)}", f"{mark} {player}"])
+            matches = [
+                user_id
+                for user_id, (full, label, games) in candidates.items()
+                if name.casefold() == full.casefold()
+                or any(
+                    nick.casefold() == value.casefold() or (key(nick) and key(nick) == key(value))
+                    for value in [label, *games]
+                )
+            ]
+            if len(matches) == 1:
+                user_id = matches[0]
+                full, label, _ = candidates[user_id]
+                buttons.button(
+                    text=f"{entry} · {nick[:16]} ↔ {full[:20]} {label[:14]}",
+                    callback_data=MergeHintCb(entry=entry, uid=user_id),
+                )
+        for page in report_pages(t, rows, total, errors, manual):
             await bot.send_rich_message(admin_id, rich(page))
+        if list(buttons.buttons):
+            await bot.send_message(admin_id, t("hint_confirm"), reply_markup=buttons.adjust(1).as_markup())
     except TelegramAPIError:
         return t("audit_dm")
     return t("audit_sent")

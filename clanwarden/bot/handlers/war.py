@@ -139,6 +139,9 @@ async def render(
     other_clan = bool(words) and not role  # /war #TAG: the other buttons would lead to our own clan
     if options or (other_clan and not reserve):
         return text, None
+    if action == "checklinks":
+        hint = t("checklinks_group") if private_url else t("checklinks_hint")
+        text += f"<p>{hint}</p>"
     return text, clan_buttons(
         t, action, role, reserve=bool(reserve), private_url=private_url, same_clan=not other_clan
     )

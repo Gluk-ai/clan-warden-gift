@@ -147,8 +147,15 @@ MIGRATIONS: list[str] = [
     "ALTER TABLE chats ADD COLUMN notify_raid INTEGER NOT NULL DEFAULT 1;",
     # 10: only ids, fetch current names and membership from Telegram at audit time.
     "CREATE TABLE seen_members (chat_id INTEGER, user_id INTEGER, PRIMARY KEY(chat_id,user_id));",
+    # 11: admin-entered hints are never account links.
+    """CREATE TABLE audit_hints (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER NOT NULL,
+        name TEXT NOT NULL, nick TEXT NOT NULL, user_id INTEGER,
+        UNIQUE(chat_id,name,nick), UNIQUE(chat_id,user_id)
+    );""",
 ]
 
+ROLLCALL = "rollcall"  # persistent keyboards can outlive the notification journal
 LEFT = "left"  # the journal's "war" for questions about players who left; the event is the tag
 AWAY = "away"  # the same for blacklisted players seen outside the clans: their return is news
 
@@ -343,6 +350,7 @@ class Database:
             ("chat_clans", "chat_id"),
             ("kicked", "chat_id"),
             ("seen_members", "chat_id"),
+            ("audit_hints", "chat_id"),
             ("sent_events", "target_id"),
         ):
             await self.conn.execute(
@@ -359,10 +367,39 @@ class Database:
         await self.conn.execute(sql, (chat_id, user_id))
         await self.conn.commit()
 
+    async def add_hints(self, chat_id: int, entries: list[tuple[str, str]]) -> int:
+        async with self.conn.executemany(
+            "INSERT OR IGNORE INTO audit_hints(chat_id,name,nick) VALUES (?,?,?)",
+            [(chat_id, name, nick) for name, nick in entries],
+        ) as cur:
+            count = cur.rowcount
+        await self.conn.commit()
+        return count
+
+    async def audit_hints(self, chat_id: int):
+        async with self.conn.execute(
+            "SELECT id,name,nick,user_id FROM audit_hints WHERE chat_id=? ORDER BY id", (chat_id,)
+        ) as cur:
+            return await cur.fetchall()
+
+    async def resolve_hint(self, chat_id: int, entry: int, uid: int | None) -> bool:
+        if uid is None:
+            cur = await self.conn.execute(
+                "DELETE FROM audit_hints WHERE chat_id=? AND id=?", (chat_id, entry)
+            )
+        else:
+            cur = await self.conn.execute(
+                "UPDATE OR IGNORE audit_hints SET user_id=? WHERE chat_id=? AND id=? AND user_id IS NULL",
+                (uid, chat_id, entry),
+            )
+        await self.conn.commit()
+        return cur.rowcount == 1
+
     async def audit_ids(self, chat_id: int) -> set[int]:
         async with self.conn.execute(
-            "SELECT user_id FROM seen_members WHERE chat_id=? UNION SELECT telegram_id FROM links",
-            (chat_id,),
+            "SELECT user_id FROM seen_members WHERE chat_id=? UNION SELECT telegram_id FROM links "
+            "UNION SELECT user_id FROM audit_hints WHERE chat_id=? AND user_id IS NOT NULL",
+            (chat_id, chat_id),
         ) as cur:
             return {row[0] for row in await cur.fetchall()}
 
@@ -916,8 +953,8 @@ class Database:
 
     async def prune_sent_events(self, days: int = 30) -> None:
         await self.conn.execute(
-            "DELETE FROM sent_events WHERE sent_at < datetime('now', ?) AND war_key NOT IN (?, ?)",
-            (f"-{days} days", LEFT, AWAY),
+            "DELETE FROM sent_events WHERE sent_at < datetime('now', ?) AND war_key NOT IN (?, ?, ?)",
+            (f"-{days} days", LEFT, AWAY, ROLLCALL),
         )
         await self.conn.commit()
 

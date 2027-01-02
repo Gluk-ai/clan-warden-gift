@@ -17,6 +17,11 @@ class MenuCb(CallbackData, prefix="m"):
     action: str
 
 
+class MergeHintCb(CallbackData, prefix="ah"):
+    entry: int
+    uid: int
+
+
 class SettingsCb(CallbackData, prefix="s"):
     action: str
 
@@ -144,7 +149,7 @@ def clan_buttons(
     if same_clan and (other := RELATED.get(action)):
         kb.button(text=t(MENU_LABELS[other]), callback_data=MenuCb(action=other + place))
     if private_url:
-        kb.button(text=t("btn_private"), url=private_url)
+        kb.button(text=t("btn_message_bot"), url=private_url)
     kb.button(text=t("btn_menu"), callback_data=MenuCb(action="main"))
     kb.adjust(2)
     return kb.as_markup()
@@ -174,8 +179,8 @@ def settings_menu(t: Translator, chat: ChatSettings) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-def private_button(t: Translator, url: str) -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=t("btn_private"), url=url)]])
+def private_button(t: Translator, url: str, label: str = "btn_private") -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=t(label), url=url)]])
 
 
 def language_menu() -> InlineKeyboardMarkup:
