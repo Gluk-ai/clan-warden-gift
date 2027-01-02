@@ -155,6 +155,7 @@ MIGRATIONS: list[str] = [
     );""",
 ]
 
+ROLLCALL = "rollcall"  # persistent keyboards can outlive the notification journal
 LEFT = "left"  # the journal's "war" for questions about players who left; the event is the tag
 AWAY = "away"  # the same for blacklisted players seen outside the clans: their return is news
 
@@ -952,8 +953,8 @@ class Database:
 
     async def prune_sent_events(self, days: int = 30) -> None:
         await self.conn.execute(
-            "DELETE FROM sent_events WHERE sent_at < datetime('now', ?) AND war_key NOT IN (?, ?)",
-            (f"-{days} days", LEFT, AWAY),
+            "DELETE FROM sent_events WHERE sent_at < datetime('now', ?) AND war_key NOT IN (?, ?, ?)",
+            (f"-{days} days", LEFT, AWAY, ROLLCALL),
         )
         await self.conn.commit()
 

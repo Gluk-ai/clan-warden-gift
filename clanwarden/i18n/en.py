@@ -325,6 +325,7 @@ STRINGS: dict[str, str] = {
     "war_lost": "❓ The war result is unknown so far.\n{title}\n\nI didn't see how it ended, and the game doesn't show it now. Nobody gets missed attacks for it. If the result turns up, I will add the war to the stats.",
     "kicked_is_back": "⛔ <b>{name}</b> from the blacklist is back in the clan.\nListed since {date}.{reason}\n\nIf that's agreed, an admin can take them off the list with the button.",
     "kicked_reason": "\nReason: {reason}",
+    "roll_rights": "Give the bot permission to delete group messages before starting roll call.",
     "roll_button": "✅ I’m here",
     "roll_prompt": "Tap once to be counted in the group check. This does not link a game account.",
     "roll_done": "You’re on the list.",

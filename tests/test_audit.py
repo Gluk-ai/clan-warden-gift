@@ -47,6 +47,7 @@ async def test_report_only_goes_to_admin(env):  # noqa: F811
     bot.get_chat_administrators.return_value = [people[ADMIN_ID]]
     chat = await db.get_chat(GROUP_ID)
     assert await send_audit(bot, ADMIN_ID, chat, db, FakeCoc(), t) == t("audit_sent")
+    assert ADMIN_ID in await db.audit_ids(GROUP_ID)  # eligible for manual merge even before posting
     recipient, message = bot.send_rich_message.await_args.args
     report = message.html
     assert (
@@ -111,7 +112,22 @@ async def test_rollcall_and_manual_admin_flow(env):  # noqa: F811
     assert await private(batch) == [t("hint_added", n=0)]
     assert await feed(msg_update("/rollcall", chat_id=GROUP_ID, user_id=PLAYER_ID)) == [t("admins_only")]
     assert await feed(msg_update("/rollcall", chat_id=GROUP_ID, user_id=ADMIN_ID)) == [t("roll_prompt")]
-    assert session.calls[-1].reply_markup.inline_keyboard[0][0].callback_data == "roll"
+    from aiogram.methods import DeleteMessage, SendMessage
+
+    prompt, cleanup = session.calls[-2:]
+    assert isinstance(cleanup, DeleteMessage)
+    assert prompt.reply_markup.is_persistent and prompt.reply_markup.resize_keyboard
+    assert prompt.reply_markup.keyboard[0][0].text == t("roll_button")
+    update = msg_update(t("roll_button"), chat_id=GROUP_ID, user_id=3)
+    assert await feed(update) == [t("roll_done")]
+    confirmation, original, receipt = session.calls[-3:]
+    assert isinstance(confirmation, SendMessage) and confirmation.disable_notification
+    assert confirmation.reply_parameters.message_id == update.message.message_id
+    assert confirmation.reply_markup.remove_keyboard and confirmation.reply_markup.selective
+    assert isinstance(original, DeleteMessage) and original.message_id == update.message.message_id
+    assert isinstance(receipt, DeleteMessage) and receipt.message_id == len(session.calls) - 2
+    assert 3 in await db.audit_ids(GROUP_ID)
+    assert not await db.user_links(3)
     await feed(callback_update("roll", chat_id=GROUP_ID, user_id=77))
     assert 77 in await db.audit_ids(GROUP_ID)
     for uid in (PLAYER_ID, ADMIN_ID):
@@ -123,3 +139,21 @@ async def test_rollcall_and_manual_admin_flow(env):  # noqa: F811
     assert await private("/auditdrop 1") == [t("hint_removed")]
     assert len(await db.audit_hints(GROUP_ID)) == 1
     assert 77 in await db.audit_ids(GROUP_ID)
+
+
+async def test_rollcall_requires_delete_permission(env, monkeypatch):  # noqa: F811
+    from aiogram import Bot
+
+    feed, db, session = env
+    await db.set_chat_clan(GROUP_ID, "#2PP")
+    await db.set_chat_language(GROUP_ID, "en")
+    t = Translator("en")
+    await feed(msg_update(t("roll_button"), chat_id=GROUP_ID, user_id=PLAYER_ID))
+    assert not session.calls
+    monkeypatch.setattr(
+        Bot,
+        "get_chat_member",
+        AsyncMock(return_value=SimpleNamespace(status="administrator", can_delete_messages=False)),
+    )
+    assert await feed(msg_update("/rollcall", chat_id=GROUP_ID, user_id=ADMIN_ID)) == [t("roll_rights")]
+    assert not session.calls[-1].reply_markup

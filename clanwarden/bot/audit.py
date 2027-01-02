@@ -101,7 +101,10 @@ async def send_audit(
     except TelegramAPIError:
         return t("audit_admin")
     ids = await db.audit_ids(chat.chat_id)
-    ids.update(a.user.id for a in admins if not a.user.is_bot)
+    for admin in admins:
+        if not admin.user.is_bot and admin.user.id not in ids:
+            await db.observe_member(chat.chat_id, admin.user.id)
+            ids.add(admin.user.id)
     hints = await db.audit_hints(chat.chat_id)
     assigned = {uid: (entry, nick) for entry, _, nick, uid in hints if uid is not None}
     candidates = {}

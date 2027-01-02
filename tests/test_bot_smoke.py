@@ -63,6 +63,10 @@ class FakeSession(BaseSession):
         if isinstance(method, GetMe):
             return BOT_USER
         if isinstance(method, GetChatMember):
+            if method.user_id == bot.id:
+                return ChatMemberAdministrator.model_construct(
+                    status="administrator", user=BOT_USER, can_delete_messages=True
+                )
             if method.user_id == ADMIN_ID:
                 # model_construct: the set of required fields changes between Bot API versions.
                 return ChatMemberAdministrator.model_construct(

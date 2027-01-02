@@ -11,9 +11,10 @@ from aiogram.filters import Command, CommandObject
 from aiogram.types import (
     CallbackQuery,
     ChatMemberUpdated,
-    InlineKeyboardButton,
-    InlineKeyboardMarkup,
+    KeyboardButton,
     Message,
+    ReplyKeyboardMarkup,
+    ReplyKeyboardRemove,
 )
 
 from clanwarden import texts
@@ -33,8 +34,8 @@ from clanwarden.bot.keyboards import (
 )
 from clanwarden.coc.client import CocApiError, CocClient
 from clanwarden.coc.tags import normalize_tag
-from clanwarden.db import CHAT_TOGGLES, ChatSettings, Database
-from clanwarden.i18n import Translator
+from clanwarden.db import CHAT_TOGGLES, ROLLCALL, ChatSettings, Database
+from clanwarden.i18n import CATALOGS, Translator
 from clanwarden.services.wars import WarService
 from clanwarden.texts import e
 
@@ -156,14 +157,53 @@ async def record_member(event: ChatMemberUpdated, db: Database) -> None:
 
 
 @router.message(Command("rollcall"))
-async def rollcall(message: Message, t: Translator, chat_settings: ChatSettings | None) -> None:
+async def rollcall(message: Message, t: Translator, chat_settings: ChatSettings | None, db: Database) -> None:
     if not await ensure_admin(message, t, chat_settings):
         return
     if not chat_settings.clan_tag:
         await reply(message, t("err_no_clan"), chat_settings)
         return
-    button = InlineKeyboardButton(text=t("roll_button"), callback_data="roll")
-    await message.answer(t("roll_prompt"), reply_markup=InlineKeyboardMarkup(inline_keyboard=[[button]]))
+    try:
+        me = await message.bot.get_chat_member(message.chat.id, message.bot.id)
+    except TelegramAPIError:
+        await reply(message, t("roll_rights"), chat_settings)
+        return
+    if me.status != "administrator" or not (message.chat.type == "group" or me.can_delete_messages):
+        await reply(message, t("roll_rights"), chat_settings)
+        return
+    label = t("roll_button")
+    keyboard = ReplyKeyboardMarkup(
+        keyboard=[[KeyboardButton(text=label)]], resize_keyboard=True, is_persistent=True
+    )
+    await message.answer(t("roll_prompt"), reply_markup=keyboard)
+    await db.mark_sent(message.chat.id, ROLLCALL, roll_key(message, label))
+    with contextlib.suppress(TelegramAPIError):
+        await message.delete()
+
+
+def roll_key(message: Message, label: str) -> str:
+    topic = message.message_thread_id if message.is_topic_message else 0
+    return f"{topic}:{label}"
+
+
+@router.message(F.text.in_({catalog["roll_button"] for catalog in CATALOGS.values()}))
+async def roll_response(
+    message: Message, t: Translator, chat_settings: ChatSettings | None, db: Database
+) -> None:
+    if not chat_settings or not chat_settings.clan_tag or message.sender_chat or message.forward_origin:
+        return
+    if roll_key(message, message.text) not in await db.sent_events(message.chat.id, ROLLCALL):
+        return
+    # Telegram needs the original reply target to hide only the sender’s keyboard.
+    try:
+        confirmation = await message.reply(
+            t("roll_done"), reply_markup=ReplyKeyboardRemove(selective=True), disable_notification=True
+        )
+    finally:
+        with contextlib.suppress(TelegramAPIError):
+            await message.delete()
+    with contextlib.suppress(TelegramAPIError):
+        await message.bot.delete_message(message.chat.id, confirmation.message_id)
 
 
 @router.callback_query(F.data == "roll")
