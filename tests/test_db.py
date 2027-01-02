@@ -74,11 +74,12 @@ async def test_war_attacks(db, our_side):
             member("#P1", "P1", 1, 1, 3, "#E5"),
             member("#P2", "P2", 7, 1, 3, "#E1"),  # cleans up after P4
             member("#P3", "P3", 9, 1, 3, "#E1"),  # the base is already taken
-            member("#P4", "P4", 10, 1, 2, "#E1"),
+            member("#P4", "P4", 10, 2, 2, "#E1"),
             member("#P5", "P5", 11, 1, 3, "#GONE"),
         ]
         for order, i in enumerate((3, 1, 2, 0, 4), start=1):
             ours[i]["attacks"][0]["order"] = order
+        ours[3]["attacks"][1] |= {"order": 6, "defenderTag": "#E4"}
         sides = {"ours": clan("#OURS", "Our Clan", ours), "theirs": clan("#THEM", "Rivals", targets)}
         if our_side == "opponent":
             sides = {"ours": sides["theirs"], "theirs": sides["ours"]}
@@ -90,13 +91,14 @@ async def test_war_attacks(db, our_side):
         await db.record_war(war(days_ago))
         await db.save_war_snapshot(war(days_ago))
     found = await db.war_attacks("#OURS", limit=1)
-    assert [(a.name, a.position, a.target, a.stars, a.cleanup) for a in found] == [
-        ("P4", 4, 1, 2, False),
-        ("P2", 2, 1, 3, True),
-        ("P3", 3, 1, 3, False),
-        ("P1", 1, 5, 3, False),
+    assert [(a.name, a.position, a.target, a.stars, a.cleanup, a.number) for a in found] == [
+        ("P4", 4, 1, 2, False, 1),
+        ("P2", 2, 1, 3, True, 1),
+        ("P3", 3, 1, 3, False, 1),
+        ("P1", 1, 5, 3, False, 1),
+        ("P4", 4, 4, 2, False, 2),
     ]
-    assert len(await db.war_attacks("#OURS", limit=10)) == 8
+    assert len(await db.war_attacks("#OURS", limit=10)) == 10
     assert await db.war_attacks("#OURS", limit=10, cwl_season="2026-01") == []
 
 
@@ -128,7 +130,6 @@ async def test_war_history_and_stats(db):
     stats = {s.tag: s for s in await db.clan_player_stats("#OURS", limit=10)}
     alice, bob = stats["#P1"], stats["#P2"]
     assert (alice.wars, alice.attacks_used, alice.stars, alice.triples) == (2, 4, 10, 2)
-    assert alice.avg_stars == 2.5
     assert (bob.attacks_used, bob.missed) == (1, 3)
 
     # Only the last war.

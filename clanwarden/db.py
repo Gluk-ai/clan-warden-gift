@@ -9,6 +9,7 @@ each migration is a step that runs exactly once.
 from __future__ import annotations
 
 import json
+from collections import Counter
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -200,10 +201,6 @@ class PlayerStats:
         return self.triples == self.attacks_used == self.attacks_allowed > 0
 
     @property
-    def avg_stars(self) -> float:
-        return self.stars / self.attacks_used if self.attacks_used else 0.0
-
-    @property
     def avg_destruction(self) -> float:
         return self.destruction / self.attacks_used if self.attacks_used else 0.0
 
@@ -219,6 +216,7 @@ class WarAttack:
     stars: int
     destruction: float
     cleanup: bool  # three stars on a base where clanmates had failed to take them
+    number: int = 1  # the player's first or second attack of the war
 
 
 @dataclass(frozen=True)
@@ -635,13 +633,24 @@ class Database:
             targets = {m.tag: place for place, m in enumerate(war.opponent.members, start=1)}
             attacks = [(a, m, place) for place, m in enumerate(war.clan.members, start=1) for a in m.attacks]
             best: dict[str, int] = {}  # stars already taken from each base
+            made: Counter[str] = Counter()
             for a, m, place in sorted(attacks, key=lambda item: item[0].order):
+                made[m.tag] += 1
                 if a.defender_tag not in targets:
                     continue
                 cleanup = a.stars == 3 and best.get(a.defender_tag, 3) < 3
                 best[a.defender_tag] = max(best.get(a.defender_tag, 0), a.stars)
                 found.append(
-                    WarAttack(m.tag, m.name, place, targets[a.defender_tag], a.stars, a.destruction, cleanup)
+                    WarAttack(
+                        m.tag,
+                        m.name,
+                        place,
+                        targets[a.defender_tag],
+                        a.stars,
+                        a.destruction,
+                        cleanup,
+                        made[m.tag],
+                    )
                 )
         return found
 

@@ -76,37 +76,54 @@ def test_clan_stats_groups_missed_attacks_by_how_many_were_allowed():
     )
     rows = [re.findall(r"<td[^>]*>(.*?)</td>", row) for row in text.split("<tr>")[2:]]
     assert rows == [
-        ["1", "Ann", "<b>12</b>", "2.4", "90%"],
-        ["2", "Bob", "<b>3</b>", "3.0", "100%"],
-        ["3", "Dan", "<b>2</b>", "2.0", "70%"],
+        ["1", "Ann", "<b>12</b>⭐ 90%"],
+        ["2", "Bob", "<b>3</b>⭐ 100%"],
+        ["3", "Dan", "<b>2</b>⭐ 70%"],
+        ["4", "Cid", "–"],
     ]
     assert text.endswith("<b>2/2</b>: Cid<br><b>1/2</b>: Bob, Dan<br><b>1/6</b>: Ann</p></details>")
 
 
-def test_clan_stats_folds_everyone_after_the_tenth_and_loses_nobody():
-    text = _stats(*(PlayerStats(f"#{i}", f"P{i:02}", 1, 1, 2, 3, 1, 100) for i in range(53)))
-    shown, folded = text.split("<details>", 1)
-    assert shown.count("<tr>") == 11  # the header and ten players
-    assert "<summary>More players: 43</summary>" in folded
-    assert "<summary>❗ Players with missed attacks: 53</summary>" in folded
-    assert all(text.count(f"P{i:02}") == 2 for i in range(53))  # in the table and in the missed list
-
-
-def test_clan_stats_without_attacks_has_no_table():
-    text = _stats(PlayerStats("#1", "Ann", 1, 0, 2, 0, 0, 0))
-    assert "<table" not in text and "<b>2/2</b>: Ann" in text
-
-
-def test_clan_stats_praises_perfect_players_and_keeps_their_place():
-    text = _stats(
+def test_clan_stats_table_shows_everyone_and_each_attack():
+    players = [
         PlayerStats("#1", "Ann", 1, 2, 2, 6, 2, 200),
-        PlayerStats("#2", "Bob", 1, 1, 2, 3, 1, 100),  # skipped an attack: not perfect
-        PlayerStats("#3", "Cid", 2, 4, 4, 12, 4, 400),
+        PlayerStats("#2", "Bob", 1, 2, 2, 3, 1, 140),
+        PlayerStats("#3", "Cid", 1, 1, 2, 2, 0, 80),
+        PlayerStats("#4", "Dan", 1, 0, 2, 0, 0, 0),
+    ]
+    attacks = [
+        WarAttack(tag, "x", 5, 5, stars, percent, False, number)
+        for tag, number, stars, percent in (
+            ("#1", 1, 3, 100),
+            ("#1", 2, 3, 100),
+            ("#2", 1, 0, 40),
+            ("#2", 2, 3, 100),
+            ("#3", 1, 2, 80),
+        )
+    ]
+    text = _stats(*players, attacks=attacks)
+    assert (
+        "3⭐: 1</b><br><b>6⭐</b>: Ann</blockquote><details><summary>📊 All players: 4</summary><table"
+        in text
     )
-    assert "3⭐: 2</b><br><b>12⭐</b>: Cid<br><b>6⭐</b>: Ann</blockquote>" in text
-    assert text.count("<tr>") == 2 and '<td align="right">3</td><td align="left">Bob</td>' in text
-    only_perfect = _stats(PlayerStats("#1", "Ann", 1, 2, 2, 6, 2, 200))
-    assert "<table" not in only_perfect and "<footer" not in only_perfect
+    rows = [re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", row) for row in text.split("<tr>")[1:]]
+    assert rows == [
+        ["№", "Player", "Attack 1", "Attack 2"],
+        ["1", "Ann", "<b>3</b>⭐ 100%", "<b>3</b>⭐ 100%"],
+        ["2", "Bob", "<b>0</b>⭐ 40%", "<b>3</b>⭐ 100%"],
+        ["3", "Cid", "<b>2</b>⭐ 80%", "–"],
+        ["4", "Dan", "–", "–"],
+    ]
+    assert "<footer>" not in text  # nothing is summed up in a single war
+    # One attack is unknown: totals instead of columns with holes.
+    partial = _stats(*players, attacks=attacks[1:])
+    assert "Attack 1" not in partial and "<b>6</b>⭐ 100%" in partial and "<footer>" in partial
+
+
+def test_clan_stats_table_sums_stars_over_several_wars():
+    attacks = [WarAttack("#1", "Ann", 5, 5, stars, percent, False) for stars, percent in ((3, 100), (1, 50))]
+    text = _stats(PlayerStats("#1", "Ann", 2, 2, 2, 4, 1, 150), attacks=attacks)
+    assert "<b>4</b>⭐ 75%</td></tr>" in text and "Attack 2" not in text and "<footer>" in text
 
 
 def test_clan_stats_folds_uphill_attacks_one_line_per_player():
@@ -133,7 +150,7 @@ def test_clan_stats_sorts_attacks_by_quality():
 
     attacks = [hit("1", 3, 100), hit("2", 3, 100), hit("2", 3, 100), hit("3", 3, 100, True)]
     attacks += [hit("4", 2, 69), hit("5", 2, 70), hit("6", 1, 88), hit("7", 0, 40)]
-    folds = dict(re.findall(r"<summary>(.*?)</summary><p>(.*?)</p>", _stats(attacks=attacks)))
+    folds = dict(re.findall(r"<summary>([^<]*)</summary><p>(.*?)</p>", _stats(attacks=attacks)))
     assert folds == {
         "🔥 Great attacks, 3⭐: 3": "P2 ×2, P1",
         "🧹 Cleaned up after others: 1": "P3",
@@ -153,7 +170,7 @@ def test_clan_stats_fits_telegram_limits():
     text = _stats(*players, attacks=attacks)
     assert len(re.findall(r"<(?:tr|p|table|details|summary|footer|blockquote)\b", text)) < 500
     assert len(re.sub(r"<[^>]+>", "", text)) < 32768
-    assert "<p>More players: 590</p>" in text
+    assert "<p>More players: 900</p>" in text
 
 
 def test_clan_stats_names_cannot_break_the_table():
