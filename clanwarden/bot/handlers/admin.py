@@ -10,8 +10,8 @@ from aiogram.filters import Command, CommandObject
 from aiogram.types import CallbackQuery, Message
 
 from clanwarden import texts
-from clanwarden.bot.handlers.war import clan_from_arg, clan_name
-from clanwarden.bot.helpers import UserFacingError, api_error_key, is_admin, is_group, reply
+from clanwarden.bot.handlers.war import clan_name, render
+from clanwarden.bot.helpers import api_error_key, is_admin, is_group, reply
 from clanwarden.bot.keyboards import (
     AUTODELETE_CYCLE,
     REMIND_HOURS_CYCLE,
@@ -24,6 +24,7 @@ from clanwarden.coc.client import CocApiError, CocClient
 from clanwarden.coc.tags import normalize_tag
 from clanwarden.db import CHAT_TOGGLES, ChatSettings, Database
 from clanwarden.i18n import Translator
+from clanwarden.services.wars import WarService
 from clanwarden.texts import e
 
 router = Router(name="admin")
@@ -169,6 +170,7 @@ async def cmd_checklinks(
     t: Translator,
     chat_settings: ChatSettings | None,
     db: Database,
+    wars: WarService,
     coc: CocClient,
 ) -> None:
     if not await ensure_admin(message, t, chat_settings):
@@ -176,26 +178,7 @@ async def cmd_checklinks(
     if not chat_settings or not chat_settings.clan_tag:
         await reply(message, t("checklinks_need_clan"), chat_settings)
         return
-    try:
-        tag = await clan_from_arg(command.args, chat=chat_settings, user_id=None, db=db, coc=coc)
-        clan = await coc.get_clan(tag)
-    except UserFacingError as exc:
-        await reply(message, t(exc.key), chat_settings)
-        return
-    except CocApiError as exc:
-        await reply(message, t(api_error_key(exc)), chat_settings)
-        return
-
-    links = await db.links_for_tags([m.tag for m in clan.members])
-    missing = [m for m in clan.members if m.tag not in links]
-    lines = [
-        t("checklinks_title", clan=e(clan.name)),
-        t("checklinks_count", linked=len(links), total=len(clan.members)),
-    ]
-    if missing:
-        lines.append(t("checklinks_missing"))
-        lines += [f"• {e(m.name)} <code>{e(m.tag)}</code>" for m in missing]
-        lines.append(t("checklinks_hint"))
-    else:
-        lines.append(t("checklinks_all"))
-    await reply(message, "\n".join(lines), chat_settings)
+    text, markup = await render(
+        "checklinks", t, arg=command.args, chat=chat_settings, user_id=None, db=db, wars=wars, coc=coc
+    )
+    await reply(message, text, chat_settings, reply_markup=markup)

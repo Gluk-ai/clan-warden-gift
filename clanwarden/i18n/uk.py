@@ -89,7 +89,7 @@ STRINGS: dict[str, str] = {
         "\n"
         "🔧 <b>Адмінам</b>\n"
         "/settings — налаштування кнопками\n"
-        "/checklinks — хто не прив'язав акаунт (резерв: <code>/checklinks резерв</code>)\n"
+        "/checklinks — хто не прив'язав акаунт\n"
         "<code>/kick нік причина</code> — внести в чорний список\n"
         "/kicked — чорний список\n"
         "<code>/setrules текст</code> — правила клану на початку війни\n"
@@ -209,9 +209,10 @@ STRINGS: dict[str, str] = {
     "checklinks_need_clan": "Спочатку підключи клан: /setclan #TAG",
     "checklinks_title": "🔗 <b>Прив'язані акаунти в {clan}</b>",
     "checklinks_count": "Прив'язано: {linked} з {total}",
-    "checklinks_missing": "\nНе прив'язано:",
-    "checklinks_hint": "\nКожен може прив'язати себе сам: <code>/link #TAG</code>",
-    "checklinks_all": "\n🎉 Усі учасники прив'язали свої акаунти.",
+    "checklinks_missing": "Не прив'язано",
+    "checklinks_hint": "Кожен може прив'язати себе сам: надіслати боту в приват свій тег із гри",
+    "col_tag": "Тег",
+    "checklinks_all": "🎉 Усі учасники прив'язали свої акаунти.",
     # --- language ---
     "language_choose": "Обери мову бота:",
     "language_set": "✅ Мова: {name}",

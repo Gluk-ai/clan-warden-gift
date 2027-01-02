@@ -144,10 +144,28 @@ async def test_command_lists_and_every_listed_command_works(two_clans):
         assert "I didn't get that" not in (await feed(private(f"/{name}")))[0], name
 
 
-async def test_checklinks_for_the_reserve(two_clans):
-    feed, _ = two_clans
-    out = await feed(msg_update("/checklinks резерв", chat_id=GROUP_ID, user_id=ADMIN_ID))
-    assert "Linked accounts" in out[0]
+async def test_checklinks_switches_clans_by_button(two_clans):
+    feed, db = two_clans
+    await db.save_link("#P1", PLAYER_ID, "Alice", False)
+    for update in (
+        msg_update("/checklinks", chat_id=GROUP_ID, user_id=ADMIN_ID),
+        callback_update("m:checklinks-main", chat_id=GROUP_ID, user_id=ADMIN_ID),
+    ):
+        out = (await feed(update))[0]
+        assert "MAIN CLAN" in out and "Linked: 1 of 2" in out and ">Bob</td>" in out and "Alice" not in out
+    button = "m:checklinks-reserve"
+    assert "RESERVE CLAN" in (await feed(callback_update(button, chat_id=GROUP_ID, user_id=ADMIN_ID)))[0]
+    assert (
+        "RESERVE CLAN"
+        in (await feed(msg_update("/checklinks резерв", chat_id=GROUP_ID, user_id=ADMIN_ID)))[0]
+    )
+    # Like the command, the buttons are for admins of the group.
+    assert await feed(callback_update(button, chat_id=GROUP_ID, user_id=PLAYER_ID)) == []
+    assert await feed(callback_update(button, chat_id=PLAYER_ID, user_id=PLAYER_ID)) == []
+
+    await db.save_link("#P2", PLAYER_ID, "Bob", False)
+    out = (await feed(msg_update("/checklinks", chat_id=GROUP_ID, user_id=ADMIN_ID)))[0]
+    assert "Every member has linked" in out and "<table" not in out
 
 
 async def test_player_sets_their_time_zone(two_clans):

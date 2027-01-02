@@ -89,7 +89,7 @@ STRINGS: dict[str, str] = {
         "\n"
         "🔧 <b>Admins</b>\n"
         "/settings — settings on buttons\n"
-        "/checklinks — who hasn't linked an account (reserve: <code>/checklinks rezerv</code>)\n"
+        "/checklinks — who hasn't linked an account\n"
         "<code>/kick name reason</code> — add to the blacklist\n"
         "/kicked — the blacklist\n"
         "<code>/setrules text</code> — clan rules shown when a war starts\n"
@@ -209,9 +209,10 @@ STRINGS: dict[str, str] = {
     "checklinks_need_clan": "Connect a clan first: /setclan #TAG",
     "checklinks_title": "🔗 <b>Linked accounts in {clan}</b>",
     "checklinks_count": "Linked: {linked} of {total}",
-    "checklinks_missing": "\nNot linked:",
-    "checklinks_hint": "\nEveryone can link themselves: <code>/link #TAG</code>",
-    "checklinks_all": "\n🎉 Every member has linked their account.",
+    "checklinks_missing": "Not linked",
+    "checklinks_hint": "Everyone can link themselves: send the bot their in-game tag in private chat",
+    "col_tag": "Tag",
+    "checklinks_all": "🎉 Every member has linked their account.",
     # --- language ---
     "language_choose": "Choose the bot language:",
     "language_set": "✅ Language: {name}",

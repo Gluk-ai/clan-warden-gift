@@ -295,6 +295,24 @@ def cwl_table(t: Translator, group: CwlGroup, standings: list[CwlStanding], our_
     return f"<p>{title}</p>{table}<footer>{t('cwl_table_note')}</footer>"
 
 
+# --- links ---
+
+
+def links_page(t: Translator, clan_name: str, missing: list[tuple[str, str]], total: int) -> str:
+    title = t("checklinks_title", clan=e(clan_name))
+    count = t("checklinks_count", linked=total - len(missing), total=total)
+    if not missing:
+        return f"<p>{title}<br>{count}<br>{t('checklinks_all')}</p>"
+    table = grid(
+        [t("checklinks_missing"), t("col_tag")],
+        [[clean_name(name), f"<code>{e(tag)}</code>"] for name, tag in missing],
+        left=0,
+        top=MISSED_TOP,
+        more=t("stats_more", n=len(missing) - MISSED_TOP),
+    )
+    return f"<p>{title}<br>{count}</p>{table}<footer>{t('checklinks_hint')}</footer>"
+
+
 # --- time zone ---
 
 

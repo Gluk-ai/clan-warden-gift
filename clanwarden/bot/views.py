@@ -156,3 +156,10 @@ async def view_player_stats(t: Translator, db: Database, player_tag: str) -> str
         return t("stats_player_empty", tag=texts.e(player_tag))
     name = await db.player_name(player_tag) or player_tag
     return texts.player_stats(t, player_tag, name, wars)
+
+
+async def view_links(t: Translator, db: Database, coc: CocClient, clan_tag: str) -> str:
+    clan = await coc.get_clan(clan_tag)
+    links = await db.links_for_tags([m.tag for m in clan.members])
+    missing = [(m.name, m.tag) for m in clan.members if m.tag not in links]
+    return texts.links_page(t, clan.name, missing, len(clan.members))
