@@ -5,7 +5,8 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from clanwarden.app import ADMIN_COMMANDS, PRIVATE_COMMANDS, register_commands
-from clanwarden.bot.keyboards import clan_buttons, main_menu
+from clanwarden.bot.handlers.war import CLAN_ACTIONS
+from clanwarden.bot.keyboards import RELATED, clan_buttons, help_menu, main_menu
 from clanwarden.coc.client import Maintenance
 from clanwarden.coc.models import War
 from clanwarden.i18n import CATALOGS, Translator
@@ -119,8 +120,13 @@ def test_buttons_and_menu_commands_are_valid():
 
     periods = [("m:stats-reserve-1", False), ("m:stats-reserve-10", True)]
     clans = [("m:stats-main-10", False), ("m:stats-reserve-10", True)]  # the period stays
-    assert stats(period="10") == [periods, clans, [("m:main", False)]]
-    assert stats(period="10", reserve=False) == [periods, [("m:main", False)]]
+    assert stats(period="10") == [periods, clans, [("m:warlog-reserve", False), ("m:main", False)]]
+    only_clan = [("m:stats-reserve-10", False), ("m:warlog-reserve", False)]
+    assert stats(period="10", reserve=False) == [periods, only_clan, [("m:main", False)]]
+    # Nothing is lost by making the menu shorter.
+    reachable = actions | {f"m:{other}" for action, other in RELATED.items() if f"m:{action}" in actions}
+    assert len(menu) == 8 and {f"m:{action}" for action in CLAN_ACTIONS} <= reachable
+    assert help_menu(t, True).inline_keyboard[0][0].callback_data == "m:settings"
     for name in {*ADMIN_COMMANDS, *PRIVATE_COMMANDS}:
         assert name.isascii() and all(f"cmd_{name}" in c for c in CATALOGS.values())
 
@@ -226,3 +232,14 @@ async def test_health_tells_why_the_bot_is_silent(two_clans, monkeypatch):
         assert "war log is public" in out and "Linked: 1 of 2, personal reminders reach: 1" in out
         assert "⚠️ 🔄 Last successful update: 40m ago" in out
         assert "maintenance" in out.lower() and "No successful update since" in out
+
+
+async def test_a_player_of_another_clan_reaches_every_page_in_private(env):  # noqa: F811
+    feed, db, session = env
+    await db.save_link("#P1", PLAYER_ID, "Alice", False)  # no group is connected at all
+    for page, button in (("m:lvk", "m:lvktab"), ("m:stats", "m:warlog")):
+        await feed(callback_update(page, chat_id=PLAYER_ID, user_id=PLAYER_ID))
+        rows = [c for c in session.calls if getattr(c, "reply_markup", None)][-1].reply_markup.inline_keyboard
+        assert button in [b.callback_data for row in rows for b in row]
+    await feed(private("/war #2QQ"))
+    assert not session.calls[-1].reply_markup  # somebody else's clan: nothing to switch to

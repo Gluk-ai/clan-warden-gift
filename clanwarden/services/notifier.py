@@ -23,8 +23,8 @@ from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError, Teleg
 from aiogram.types import InlineKeyboardMarkup
 
 from clanwarden import texts
-from clanwarden.bot.helpers import private_chat_url
-from clanwarden.bot.keyboards import private_button
+from clanwarden.bot.helpers import private_chat_url, rich
+from clanwarden.bot.keyboards import clan_buttons, private_button
 from clanwarden.coc.client import AccessDenied, CocApiError, InvalidIp, Maintenance, NotFound
 from clanwarden.coc.models import War, WarState
 from clanwarden.db import ChatSettings, Database, Kicked, Link
@@ -58,6 +58,15 @@ async def send_html(
     """Send a message, handling the usual Telegram errors. Returns message_id or None."""
     for _ in range(3):
         try:
+            if rich_message := rich(text):
+                msg = await bot.send_rich_message(
+                    chat_id,
+                    rich_message,
+                    message_thread_id=thread_id,
+                    reply_markup=reply_markup,
+                    disable_notification=silent,
+                )
+                return msg.message_id
             msg = await bot.send_message(
                 chat_id,
                 text,
@@ -199,22 +208,29 @@ class Notifier:
             return
         t = Translator(chat.language)
         reserve = await self.db.reserve_clan_tag(chat.chat_id)
-        label = t("clan_reserve" if chat.clan_tag == reserve else "clan_main") + "\n" if reserve else ""
+        role = "reserve" if chat.clan_tag == reserve else "main"
+        label = t(f"clan_{role}") + "\n" if reserve else ""
+        reminded = False
         for event in events:
             kicked = await self.db.kicked(chat.chat_id) if event is Event.PREPARATION else {}
             text = label + self._render(t, event, war, now, chat, links, kicked)
             try:
                 # Here people see why a personal reminder is worth having.
-                offer = event is Event.REMINDER
-                markup = private_button(t, await private_chat_url(self.bot)) if offer else None
+                markup, silent = None, is_quiet(now)
+                if event is Event.REMINDER:
+                    markup = private_button(t, await private_chat_url(self.bot))
+                elif event is Event.TARGETS:
+                    markup = clan_buttons(t, "targets", role, reserve=bool(reserve))
+                    silent = silent or reminded  # one sound is enough
                 message_id = await send_html(
-                    self.bot, chat.chat_id, text, chat.thread_id, reply_markup=markup, silent=is_quiet(now)
+                    self.bot, chat.chat_id, text, chat.thread_id, reply_markup=markup, silent=silent
                 )
             except TelegramForbiddenError:
                 log.warning("The bot was removed from chat %s — dropping its settings", chat.chat_id)
                 await self.db.delete_chat(chat.chat_id)
                 return
             if message_id:
+                reminded = reminded or event is Event.REMINDER
                 await self.db.mark_sent(chat.chat_id, war.key, event.value)
                 log.info("Chat %s: sent %s (%s)", chat.chat_id, event.value, war.key)
 
@@ -264,4 +280,6 @@ class Notifier:
             return texts.notify_battle_start(t, war, now, chat.rules)
         if event is Event.REMINDER:
             return texts.notify_reminder(t, war, now, links, use_mentions=chat.mention_players)
+        if event is Event.TARGETS:
+            return texts.targets_page(t, war, now)
         return texts.notify_war_end(t, war, now)

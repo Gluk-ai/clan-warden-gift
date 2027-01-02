@@ -58,6 +58,11 @@ async def view_missed(t: Translator, wars: WarService, clan_tag: str, kicked: Co
     return texts.missed_report(t, war, _now(), kicked) + await _kicked_next(t, wars, clan_tag, war, kicked)
 
 
+async def view_targets(t: Translator, wars: WarService, clan_tag: str) -> str:
+    war = await wars.war_for_display(clan_tag)
+    return texts.targets_page(t, war, _now()) if war else t("not_in_war")
+
+
 async def view_cwl(t: Translator, wars: WarService, clan_tag: str, kicked: Collection[str] = ()) -> str:
     rnd = await wars.current_cwl(clan_tag)
     if not rnd:

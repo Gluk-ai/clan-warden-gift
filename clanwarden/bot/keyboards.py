@@ -51,6 +51,23 @@ REMIND_HOURS_CYCLE = (1, 2, 3, 4, 6, 8, 12)
 AUTODELETE_CYCLE = (0, 5, 15, 60)
 
 
+MENU_LABELS = {
+    "war": "btn_war",
+    "targets": "btn_targets",
+    "missed": "btn_missed",
+    "stats": "btn_stats",
+    "lvk": "btn_cwl",
+    "lvktab": "btn_cwl_table",
+    "warlog": "btn_warlog",
+    "checklinks": "btn_links",
+    "rules": "btn_rules",
+    "timezone": "btn_timezone",
+    "help": "btn_help",
+}
+# Pages without their own button in the menu, and the way back from them.
+RELATED = {"lvk": "lvktab", "lvktab": "lvk", "stats": "warlog", "warlog": "stats"}
+
+
 def next_in_cycle(cycle: tuple[int, ...], current: int) -> int:
     for value in cycle:
         if value > current:
@@ -60,21 +77,20 @@ def next_in_cycle(cycle: tuple[int, ...], current: int) -> int:
 
 def main_menu(t: Translator, is_group: bool) -> InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
-    # One button per topic: clan_buttons() under the answer switch to the reserve clan.
-    kb.button(text=t("btn_war"), callback_data=MenuCb(action="war"))
-    kb.button(text=t("btn_missed"), callback_data=MenuCb(action="missed"))
-    kb.button(text=t("btn_stats"), callback_data=MenuCb(action="stats"))
-    kb.button(text=t("btn_warlog"), callback_data=MenuCb(action="warlog"))
-    kb.button(text=t("btn_cwl"), callback_data=MenuCb(action="lvk"))
-    kb.button(text=t("btn_cwl_table"), callback_data=MenuCb(action="lvktab"))
-    kb.button(text=t("btn_links"), callback_data=MenuCb(action="checklinks"))
-    if is_group:
-        kb.button(text=t("btn_rules"), callback_data=MenuCb(action="rules"))
-        kb.button(text=t("btn_settings"), callback_data=MenuCb(action="settings"))
-    else:
-        kb.button(text=t("btn_timezone"), callback_data=MenuCb(action="timezone"))
-    kb.button(text=t("btn_help"), callback_data=MenuCb(action="help"))
+    # One button per topic: clan_buttons() under the answer lead to the reserve clan and RELATED.
+    topics = ["war", "targets", "missed", "stats", "lvk", "checklinks", "rules" if is_group else "timezone"]
+    for action in (*topics, "help"):
+        kb.button(text=t(MENU_LABELS[action]), callback_data=MenuCb(action=action))
     kb.adjust(2)
+    return kb.as_markup()
+
+
+def help_menu(t: Translator, is_group: bool) -> InlineKeyboardMarkup:
+    """The settings are for admins, so they live next to the admin commands and not in the menu."""
+    kb = InlineKeyboardBuilder()
+    if is_group:
+        kb.button(text=t("btn_settings"), callback_data=MenuCb(action="settings"))
+    kb.button(text=t("btn_menu"), callback_data=MenuCb(action="main"))
     return kb.as_markup()
 
 
@@ -95,6 +111,7 @@ def clan_buttons(
     reserve: bool = True,
     period: str | None = None,
     private_url: str | None = None,
+    same_clan: bool = True,
 ) -> InlineKeyboardMarkup:
     """Under any clan answer: switch between the two clans. Pressing the current one refreshes it.
 
@@ -111,6 +128,11 @@ def clan_buttons(
     for name in ("main", "reserve") if reserve else ():
         mark = "• " if name == role else ""
         kb.button(text=mark + t(f"btn_{name}"), callback_data=MenuCb(action=f"{action}-{name}{suffix}"))
+    place = f"-{role}" if role else ""
+    if same_clan and (not reserve or action == "targets"):  # clan buttons refresh too, but who knows
+        kb.button(text=t("btn_refresh"), callback_data=MenuCb(action=f"{action}{place}{suffix}"))
+    if same_clan and (other := RELATED.get(action)):
+        kb.button(text=t(MENU_LABELS[other]), callback_data=MenuCb(action=other + place))
     if private_url:
         kb.button(text=t("btn_private"), url=private_url)
     kb.button(text=t("btn_menu"), callback_data=MenuCb(action="main"))
