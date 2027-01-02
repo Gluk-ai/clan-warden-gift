@@ -96,7 +96,10 @@ async def test_a_choice_by_button_says_how_to_add_the_reason(two_clans):  # noqa
     out = (await feed(callback_update("k:add:#2PY", chat_id=GROUP_ID, user_id=ADMIN_ID)))[0]
     assert "<code>/kick #2PY reason</code>" in out
     await db.add_kicked(GROUP_ID, "#2PY", "Mainer", "afk")
-    assert "No reason saved" not in (await feed(group("/kick Mainer")))[0]
+    # The old reason stays, and the admin is told how to replace it.
+    out = (await feed(callback_update("k:add:#2PY", chat_id=GROUP_ID, user_id=ADMIN_ID)))[0]
+    assert "change the reason" in out and (await db.kicked(GROUP_ID))["#2PY"].reason == "afk"
+    assert "change the reason" not in (await feed(group("/kick Mainer again")))[0]
 
 
 async def test_a_long_list_can_be_searched(two_clans):  # noqa: F811

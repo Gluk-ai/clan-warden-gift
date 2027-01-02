@@ -724,6 +724,23 @@ class Database:
                 )
         return found
 
+    async def war_places(self, clan_tag: str, cwl_season: str | None = None) -> dict[str, int]:
+        """Player tag → place on the map of the latest war in war_attacks; empty without its snapshot."""
+        extra, params = self._wars_filter(cwl_season)
+        async with self.conn.execute(
+            f"""
+            SELECT body FROM war_snapshots WHERE clan_tag = ? AND war_key = (
+                SELECT war_key FROM wars WHERE clan_tag = ? {extra} ORDER BY ended_at DESC LIMIT 1
+            )
+            """,
+            (clan_tag, clan_tag, *params),
+        ) as cur:
+            row = await cur.fetchone()
+        if not row:
+            return {}
+        war = War.from_api(json.loads(row[0])).oriented(clan_tag)
+        return {m.tag: place for place, m in enumerate(war.clan.members, start=1)}
+
     async def attendance(self, clan_tag: str, limit: int) -> list[WarAttendance]:
         """The clan's last `limit` recorded wars of any kind, the oldest first."""
         async with self.conn.execute(

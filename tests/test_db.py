@@ -99,6 +99,8 @@ async def test_war_attacks(db, our_side):
         ("P4", 4, 4, 2, False, 2),
     ]
     assert len(await db.war_attacks("#OURS", limit=10)) == 10
+    assert await db.war_places("#OURS") == {"#P1": 1, "#P2": 2, "#P3": 3, "#P4": 4, "#P5": 5}
+    assert await db.war_places("#OURS", "2026-01") == {}
     assert await db.war_attacks("#OURS", limit=10, cwl_season="2026-01") == []
 
 

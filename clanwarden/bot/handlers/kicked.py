@@ -107,12 +107,11 @@ async def cmd_kick(
 
 
 async def _remember(t: Translator, db: Database, chat_id: int, tag: str, name: str, reason: str = "") -> str:
-    await db.add_kicked(chat_id, tag, name, reason.strip()[:MAX_REASON])
+    reason = reason.strip()[:MAX_REASON]
+    await db.add_kicked(chat_id, tag, name, reason)
     text = t("kick_done", name=e(name))
     # A button can't carry the reason typed before it, so say how to add one.
-    if not (await db.kicked(chat_id))[tag].reason:
-        text += "\n\n" + t("kick_no_reason", tag=e(tag))
-    return text
+    return text if reason else f"{text}\n\n{t('kick_no_reason', tag=e(tag))}"
 
 
 async def _kicked_page(t: Translator, db: Database, chat_id: int, search: str = "") -> tuple[str, dict]:

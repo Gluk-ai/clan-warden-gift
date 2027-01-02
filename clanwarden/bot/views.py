@@ -111,11 +111,14 @@ async def view_stats(
     players = await db.clan_player_stats(clan_tag, limit, cwl_season=season)
     attendance = await recent_attendance(db, clan_tag)
     attacks = await db.war_attacks(clan_tag, limit, cwl_season=season)
+    places = await db.war_places(clan_tag, season)
     try:
         clan_name = (await coc.get_clan(clan_tag)).name
     except CocApiError:
         clan_name = clan_tag
-    return texts.clan_stats(t, clan_name, record, players, attacks, attendance, season=season, kicked=kicked)
+    return texts.clan_stats(
+        t, clan_name, record, players, attacks, attendance, places, season=season, kicked=kicked
+    )
 
 
 async def view_warlog(t: Translator, coc: CocClient, clan_tag: str, limit: int) -> str:

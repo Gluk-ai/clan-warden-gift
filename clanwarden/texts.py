@@ -9,8 +9,9 @@ we only need to escape ``<``, ``>`` and ``&`` — that's what ``e()`` does.
 
 from __future__ import annotations
 
+import math
 from collections import Counter
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 from datetime import datetime, timedelta
 from html import escape
 
@@ -345,11 +346,18 @@ def _attack_cells(stars: int, destruction: float) -> list[Cell]:
     return [f"<b>{stars}</b>⭐", f"{destruction:.0f}%"]
 
 
-def _stats_table(t: Translator, ranked: list[PlayerStats], attacks: list[WarAttack]) -> str:
-    """Every player with the result of each attack; over several wars, stars are summed up."""
+def _stats_table(
+    t: Translator, ranked: list[PlayerStats], attacks: list[WarAttack], places: Mapping[str, int]
+) -> str:
+    """Every player with the result of each attack; over several wars, stars are summed up.
+
+    The order is that of the latest war's map, then those who weren't in it, the best first.
+    """
+    ranked = sorted(ranked, key=lambda p: places.get(p.tag, math.inf))
+    one_war = all(p.wars == 1 for p in ranked)  # only then an attack has one target
 
     def result(stars: int, destruction: float, count: int) -> list[Cell]:
-        return _attack_cells(stars, destruction / count) if count else [("–", 2)]
+        return _attack_cells(stars, destruction / count) if count else [("–", width)]
 
     own: dict[tuple[str, int], list[WarAttack]] = {}
     for a in attacks:
@@ -359,25 +367,30 @@ def _stats_table(t: Translator, ranked: list[PlayerStats], attacks: list[WarAtta
     # Two attacks per war, one in CWL; an attack nobody made still gets its column.
     per_war = 2 if any(p.attacks_allowed > p.wars for p in ranked) else 1
     numbers = range(1, per_war + 1) if complete else []
+    width = 3 if one_war and numbers else 2
     heads = [t("stats_col_attack", n=n) for n in numbers] or [t("stats_col_total")]
     rows = []
     for place, p in enumerate(ranked[:STATS_MAX], start=1):
-        row: list[Cell] = [str(place), clean_name(p.name)]
+        row: list[Cell] = [str(places.get(p.tag, "–") if places else place), clean_name(p.name)]
         for n in numbers:
             made = own.get((p.tag, n), [])
+            if one_war and made:
+                row.append(f"→{made[0].target}")
             row += result(sum(a.stars for a in made), sum(a.destruction for a in made), len(made))
         if not numbers:
             row += result(p.stars, p.destruction, p.attacks_used)
         rows.append(row)
     text = grid(
-        ["№", t("stats_col_player"), *((head, 2) for head in heads)],
+        ["№", t("stats_col_player"), *((head, width) for head in heads)],
         rows,
         top=STATS_TOP,
         more=t("stats_more", n=len(ranked) - STATS_TOP),
     )
     if len(ranked) > STATS_MAX:
         text += f"<p>{t('stats_more', n=len(ranked) - STATS_MAX)}</p>"
-    if not numbers or any(p.wars > 1 for p in ranked):
+    if width == 3:
+        text += f"<footer>{t('stats_legend_target')}</footer>"
+    elif not numbers or not one_war:
         text += f"<footer>{t('stats_legend')}</footer>"
     return text
 
@@ -459,6 +472,7 @@ def clan_stats(
     players: list[PlayerStats],
     attacks: list[WarAttack],
     attendance: Attendance,
+    places: Mapping[str, int],  # where each player stood on the map of the latest war
     *,
     kicked: Collection[str] = (),
     season: str | None = None,
@@ -484,7 +498,7 @@ def clan_stats(
             lines.append(t("stats_more", n=len(flawless) - STATS_MAX))
         blocks.append(f"<blockquote>{'<br>'.join(lines)}</blockquote>")
 
-    blocks.append(_stats_table(t, ranked, attacks))
+    blocks.append(_stats_table(t, ranked, attacks, places))
 
     if lines := _uphill_lines(attacks):
         blocks.append(fold(t("stats_uphill", n=len(lines)), f"<p>{'<br>'.join(_cap(t, lines))}</p>"))

@@ -112,7 +112,7 @@ def test_unknown_language_falls_back_to_ukrainian():
     assert Translator().language == Translator("de").language == DEFAULT_LANGUAGE == "uk"
 
 
-def _stats(*players, attacks=(), attendance=()):
+def _stats(*players, attacks=(), attendance=(), places=None):
     return texts.clan_stats(
         EN,
         "Our Clan",
@@ -120,6 +120,7 @@ def _stats(*players, attacks=(), attendance=()):
         list(players),
         list(attacks),
         list(attendance),
+        places or {},
     )
 
 
@@ -164,12 +165,20 @@ def test_clan_stats_table_shows_everyone_and_each_attack():
     assert rows.pop(4) == rows[0]  # the folded table repeats the header
     assert rows == [
         ["№", "Player", "Attack 1", "Attack 2"],
-        ["1", "Ann", "<b>3</b>⭐", "100%", "<b>3</b>⭐", "100%"],
-        ["2", "Bob", "<b>0</b>⭐", "40%", "<b>3</b>⭐", "100%"],
-        ["3", "Cid", "<b>2</b>⭐", "80%", "–"],
+        ["1", "Ann", "→5", "<b>3</b>⭐", "100%", "→5", "<b>3</b>⭐", "100%"],
+        ["2", "Bob", "→5", "<b>0</b>⭐", "40%", "→5", "<b>3</b>⭐", "100%"],
+        ["3", "Cid", "→5", "<b>2</b>⭐", "80%", "–"],
         ["4", "Dan", "–", "–"],
     ]
-    assert "<footer>" not in text  # nothing is summed up in a single war
+    assert "Total stars" not in text  # nothing is summed up in a single war
+    # The order and the numbers of the war map; Ann was not in the latest war.
+    text = _stats(*players, attacks=attacks, places={"#4": 1, "#3": 2, "#2": 7})
+    assert re.findall(r"<td[^>]*>([^<]*)</td><td[^>]*>(Ann|Bob|Cid|Dan)</td>", text) == [
+        ("1", "Dan"),
+        ("2", "Cid"),
+        ("7", "Bob"),
+        ("–", "Ann"),
+    ]
     # One attack is unknown: totals instead of columns with holes.
     partial = _stats(*players, attacks=attacks[1:])
     assert "Attack 1" not in partial and "<b>6</b>⭐</td>" in partial and "<footer>" in partial
