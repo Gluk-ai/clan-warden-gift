@@ -18,6 +18,7 @@ from html import escape
 from clanwarden.coc.models import CwlGroup, CwlStanding, War, WarMember, WarResult, WarState
 from clanwarden.db import ChatSettings, Kicked, Link, PlayerStats, PlayerWar, WarAttack, WarRecord
 from clanwarden.i18n import LANGUAGE_NAMES, Translator
+from clanwarden.services.notifications import LOCAL_TZ
 from clanwarden.services.wars import CwlRound
 
 MISSED_TOP = 10  # who hasn't attacked is a list to act on, so more of it stays visible
@@ -89,6 +90,11 @@ def fmt_duration(t: Translator, delta: timedelta) -> str:
     if hours:
         return t("dur_h", h=hours)
     return t("dur_m", m=minutes)
+
+
+def _local_date(moment: str) -> str:
+    """01.02 by the clan's clock from a stored UTC time; not every war has one."""
+    return datetime.fromisoformat(moment).astimezone(LOCAL_TZ).strftime("%d.%m") if moment else "?"
 
 
 def mention(telegram_id: int, label: str) -> str:
@@ -487,7 +493,7 @@ def clan_stats(
     )
     record_line = t("stats_record", wins=record.wins, losses=record.losses, ties=record.ties)
     if record.wars == 1 and not season:
-        date = f"{record.ended_at[8:10]}.{record.ended_at[5:7]}"
+        date = _local_date(record.ended_at)
         title = t("stats_title_last", clan=e(clan_name), opponent=clean_name(record.opponent), date=date)
         record_line = t("result_win" if record.wins else "result_lose" if record.losses else "result_tie")
     # <p> and <table> exist only in Telegram's rich messages: see helpers.rich()
@@ -539,7 +545,7 @@ def player_stats(t: Translator, tag: str, name: str, wars: list[PlayerWar]) -> s
     for w in wars:
         opponent = clean_name(w.opponent_name) + (f" · {t('kind_cwl')}" if w.is_cwl else "")
         mark = "❗ " if w.attacks_used < w.attacks_allowed else ""
-        date = f"{w.ended_at[8:10]}.{w.ended_at[5:7]}"
+        date = _local_date(w.ended_at)
         rows.append([date, opponent, f"<b>{w.stars}</b>", f"{mark}{w.attacks_used}/{w.attacks_allowed}"])
     title = t("stats_player_title", name=e(name), tag=e(tag), n=len(wars))
     table = grid([t("col_date"), t("col_opponent"), "⭐", t("score_attacks")], rows)
@@ -557,9 +563,7 @@ def unreliable(attendance: Attendance) -> dict[str, str]:
 
 
 def kicked_list(t: Translator, kicked: list[Kicked], total: int) -> str:
-    rows = [
-        [clean_name(k.name), f"{k.added_at[8:10]}.{k.added_at[5:7]}", clean_name(k.reason)] for k in kicked
-    ]
+    rows = [[clean_name(k.name), _local_date(k.added_at), clean_name(k.reason)] for k in kicked]
     table = grid([t("stats_col_player"), t("col_date"), t("col_reason")], rows, left=0)
     n = str(total) if total == len(kicked) else f"{len(kicked)}/{total}"
     return f"<p>{t('kicked_title', n=n)}</p>{table}<footer>{t('kicked_hint')}</footer>"

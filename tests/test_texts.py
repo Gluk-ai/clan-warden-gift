@@ -306,3 +306,8 @@ def test_clan_stats_missed_table():
 def test_clan_stats_names_cannot_break_the_table():
     text = _stats(PlayerStats("#1", "a\n\u202eb<i>", 1, 2, 2, 5, 1, 190))
     assert ">a b&lt;i&gt;</td>" in text
+
+
+def test_the_last_war_is_dated_by_the_clans_clock():
+    record = WarRecord(1, 1, 0, 0, "Rivals", "2027-01-01T23:00:00+00:00")
+    assert "vs <b>Rivals</b> · 02.01" in texts.clan_stats(EN, "Our Clan", record, [], [], [], {})
