@@ -14,11 +14,12 @@ from collections import Counter
 from collections.abc import Collection, Mapping
 from datetime import datetime, timedelta
 from html import escape
+from zoneinfo import ZoneInfo
 
 from clanwarden.coc.models import CwlGroup, CwlStanding, War, WarMember, WarResult, WarState
 from clanwarden.db import ChatSettings, Kicked, Link, PlayerStats, PlayerWar, WarAttack, WarRecord
 from clanwarden.i18n import LANGUAGE_NAMES, Translator
-from clanwarden.services.notifications import LOCAL_TZ
+from clanwarden.services.notifications import LOCAL_TZ, ZONES, kyiv_difference
 from clanwarden.services.wars import CwlRound
 
 MISSED_TOP = 10  # who hasn't attacked is a list to act on, so more of it stays visible
@@ -292,6 +293,20 @@ def cwl_table(t: Translator, group: CwlGroup, standings: list[CwlStanding], our_
     table = grid(["№", t("col_clan"), "⭐", "💥", "🏆"], rows)
     title = t("cwl_table_title", season=_month(group.season))
     return f"<p>{title}</p>{table}<footer>{t('cwl_table_note')}</footer>"
+
+
+# --- time zone ---
+
+
+def timezone_page(t: Translator, zone: str, now: datetime, key: str = "timezone_current") -> str:
+    name = t(ZONES[zone]) if zone in ZONES else e(zone.split("/")[-1].replace("_", " "))
+    difference = kyiv_difference(zone, now)
+    return t(
+        key,
+        zone=name,
+        time=now.astimezone(ZoneInfo(zone)).strftime("%H:%M"),
+        kyiv=t("tz_difference", n=difference) if difference else t("tz_same"),
+    )
 
 
 # --- stats ---

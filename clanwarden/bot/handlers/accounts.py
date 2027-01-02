@@ -11,21 +11,21 @@ from __future__ import annotations
 
 import contextlib
 from datetime import UTC, datetime
-from zoneinfo import ZoneInfo
 
 from aiogram import F, Router
 from aiogram.enums import ChatType
-from aiogram.exceptions import TelegramAPIError
+from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
 from aiogram.filters import Command, CommandObject
 from aiogram.types import CallbackQuery, Message
 
+from clanwarden import texts
 from clanwarden.bot.helpers import api_error_key, is_group, reply
-from clanwarden.bot.keyboards import UnlinkCb, unlink_menu
+from clanwarden.bot.keyboards import TimezoneCb, UnlinkCb, timezone_menu, unlink_menu
 from clanwarden.coc.client import CocApiError, CocClient, NotFound
 from clanwarden.coc.tags import normalize_tag
 from clanwarden.db import ChatSettings, Database
 from clanwarden.i18n import Translator
-from clanwarden.services.notifications import LOCAL_TZ, find_timezone
+from clanwarden.services.notifications import LOCAL_TZ, ZONES, find_timezone
 from clanwarden.texts import e
 
 router = Router(name="accounts")
@@ -181,15 +181,32 @@ async def cmd_timezone(
     user = message.from_user
     if not user:
         return
-    if command.args:
-        zone = find_timezone(command.args)
-        if not zone:
-            await reply(message, t("timezone_unknown"), chat_settings)
-            return
-        await db.set_user_timezone(user.id, zone)
-        key = "timezone_set"
-    else:
+    now = datetime.now(UTC)
+    if not command.args:
         zone = await db.user_timezone(user.id) or LOCAL_TZ.key
-        key = "timezone_current"
-    now = datetime.now(UTC).astimezone(ZoneInfo(zone))
-    await reply(message, t(key, zone=e(zone), time=now.strftime("%H:%M")), chat_settings)
+        text = texts.timezone_page(t, zone, now)
+        await reply(message, text, chat_settings, reply_markup=timezone_menu(t, zone, now))
+        return
+    zone = find_timezone(command.args)
+    if not zone:
+        await reply(message, t("timezone_unknown"), chat_settings, reply_markup=timezone_menu(t, "", now))
+        return
+    await db.set_user_timezone(user.id, zone)
+    await reply(message, texts.timezone_page(t, zone, now, "timezone_set"), chat_settings)
+
+
+@router.callback_query(TimezoneCb.filter())
+async def on_timezone(query: CallbackQuery, callback_data: TimezoneCb, t: Translator, db: Database) -> None:
+    zone, now = callback_data.zone, datetime.now(UTC)
+    if zone not in ZONES:
+        await query.answer(t("menu_outdated"), show_alert=True)
+        return
+    await db.set_user_timezone(query.from_user.id, zone)
+    # In a group the page belongs to whoever asked for it, but everybody can set their own zone.
+    await query.answer(texts.timezone_page(t, zone, now, "timezone_saved"), show_alert=True)
+    message = query.message
+    if isinstance(message, Message) and not is_group(message):
+        with contextlib.suppress(TelegramBadRequest):  # the same zone again: nothing to change
+            await message.edit_text(
+                texts.timezone_page(t, zone, now), reply_markup=timezone_menu(t, zone, now)
+            )

@@ -2,7 +2,13 @@
 
 from datetime import UTC, datetime
 
-from clanwarden.services.notifications import find_timezone, is_quiet, reminder_due, reminder_start
+from clanwarden.services.notifications import (
+    find_timezone,
+    is_quiet,
+    kyiv_difference,
+    reminder_due,
+    reminder_start,
+)
 
 
 def at(*parts: int) -> datetime:
@@ -47,3 +53,19 @@ def test_time_zone_by_city():
     assert find_timezone("Торонто") is None
     assert find_timezone("GMT+5") is None  # the IANA sign is inverted
     assert find_timezone("../etc/passwd") is None
+
+
+def test_difference_from_kyiv():
+    winter = datetime(2027, 1, 2, 12, tzinfo=UTC)
+    zones = ("Europe/Kyiv", "Europe/Warsaw", "Europe/London", "America/Toronto", "Asia/Kolkata")
+    assert [kyiv_difference(zone, winter) for zone in zones] == ["", "−1", "−2", "−7", "+3:30"]
+    # Cities that share a button share the time all year round.
+    for group in (
+        ("Europe/Warsaw", "Europe/Prague", "Europe/Berlin"),
+        ("America/Toronto", "America/New_York"),
+    ):
+        for month in range(1, 13):
+            moment = datetime(2027, month, 20, 12, tzinfo=UTC)
+            assert len({kyiv_difference(zone, moment) for zone in group}) == 1
+    # America changes its clocks two weeks before Europe.
+    assert kyiv_difference("America/Toronto", datetime(2027, 3, 20, 12, tzinfo=UTC)) == "−6"

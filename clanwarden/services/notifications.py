@@ -73,6 +73,32 @@ def plan_events(
     return events
 
 
+# Offered as buttons by /timezone; the values name the i18n keys. Any other city can be typed.
+# Vancouver, Calgary and Winnipeg stopped changing clocks in 2026, so they no longer go together
+# with Los Angeles, Denver and Chicago.
+ZONES = {
+    "Europe/Kyiv": "tz_kyiv",
+    "Europe/Warsaw": "tz_europe",
+    "Europe/London": "tz_london",
+    "America/Toronto": "tz_toronto",
+    "America/Chicago": "tz_chicago",
+    "America/Edmonton": "tz_edmonton",
+    "America/Vancouver": "tz_vancouver",
+    "America/Los_Angeles": "tz_los_angeles",
+}
+
+
+def kyiv_difference(zone: str, now: datetime) -> str:
+    """`−7`, `+3:30`, or an empty string for Kyiv time. It moves for a few weeks a year: clocks
+    change on different dates in Europe and America."""
+    local, kyiv = now.astimezone(ZoneInfo(zone)).utcoffset(), now.astimezone(LOCAL_TZ).utcoffset()
+    minutes = int((local - kyiv).total_seconds()) // 60
+    if not minutes:
+        return ""
+    hours, rest = divmod(abs(minutes), 60)
+    return f"{'−' if minutes < 0 else '+'}{hours}" + (f":{rest:02}" if rest else "")
+
+
 def find_timezone(text: str) -> str | None:
     """`Toronto`, `new york` or `America/Toronto` → the IANA name."""
     wanted = "_".join(text.split()).lower()
