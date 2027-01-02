@@ -416,6 +416,7 @@ async def test_private_start_marks_user(env):
     feed, db, _ = env
     out = await feed(msg_update("/start", chat_id=PLAYER_ID, user_id=PLAYER_ID, lang="ru"))
     assert "Clan Warden" in out[0]
+    assert "group table" in out[0] and "in-game profile" in out[0]
     assert await db.dm_recipients([PLAYER_ID]) == {PLAYER_ID: "en"}
 
     out = await feed(msg_update("hello", chat_id=PLAYER_ID, user_id=PLAYER_ID))

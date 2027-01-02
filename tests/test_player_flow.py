@@ -161,6 +161,7 @@ async def test_checklinks_switches_clans_by_button(two_clans):
         callback_update("m:checklinks-main", chat_id=GROUP_ID, user_id=ADMIN_ID),
     ):
         out = (await feed(update))[0]
+        assert "Message the bot" in out and "Tap Start" in out
         assert "MAIN CLAN" in out and "✅ linked: 1 · ❌ not linked: 1" in out
         assert 0 < out.index(">❌ Bob</td>") < out.index(">✅ Alice</td>")  # those to chase come first
         assert '<tg-button type="copy_text" text="#P2">#P2</tg-button></td>' in out

@@ -109,16 +109,8 @@ STRINGS: dict[str, str] = {
     ),
     "cmd_language": "Language",
     "guest_denied": "Only group or clan members can open the menu. Send your player tag in private.",
-    "guest_help": "👋 Welcome to Clan Warden! Send the player tag under your name in your game profile, e.g. <code>#2PP</code>. If you’re in either clan, this opens the menu. No token required.\n\n/link · /unlink · /language · /timezone · /info",
-    "help_private": (
-        "👋 <b>Hi! I'm Clan Warden, I watch your clan's wars.</b>\n"
-        "\n"
-        "Send me your in-game tag, e.g. <code>#2PP</code>, and I'll remind you if you forget to attack. The tag is in your profile, under your name.\n"
-        "\n"
-        "Several accounts, even in different clans? Send each tag as a separate message.\n"
-        "\n"
-        "Use the buttons below to see the war. Turn reminders off: /notify"
-    ),
+    "guest_help": "👋 Welcome to Clan Warden!\n\nCopied your player tag from the group table? Paste it here and send it.\n\nNot in the group? Open your in-game profile, copy the player tag under your name and send it here. Include the #. No /link command needed.\n\nNo token required.\n/link · /unlink · /language · /timezone · /info",
+    "help_private": "👋 Welcome to Clan Warden!\n\nCopied your player tag from the group table? Paste it here and send it.\n\nNot in the group? Open your in-game profile, copy the player tag under your name and send it here. Include the #. No /link command needed.\n\nMultiple accounts? Send each tag separately.",
     "group_welcome": (
         "👋 Hi everyone! I'll keep an eye on your clan wars.\n\n"
         "<b>Group admin:</b> connect your clan with <code>/setclan #CLAN_TAG</code>.\n"
@@ -186,7 +178,7 @@ STRINGS: dict[str, str] = {
     "settings_admins_only": "Only group admins can change settings",
     # --- linking ---
     "link_group_usage": "🔗 <b>Link your account</b>\n\n1. Open /checklinks in the group and tap your tag in the table to copy it.\n2. Tap the bot’s name → Message or use the button below.\n3. Tap Start in private if shown.\n4. Paste and send the tag. No /link command needed.",
-    "link_usage": "Paste and send your tag without a command. Copy it from the /checklinks table in the group or from your player profile under your name.",
+    "link_usage": "Copied your player tag from the group table? Paste it here and send it.\n\nNot in the group? Open your in-game profile, copy the player tag under your name and send it here. Include the #. No /link command needed.",
     "link_bad_tag": "That doesn't look like a tag. Open your in-game profile, tap the tag under your name, copy it and send it to me.",
     "player_not_found": "Player <code>{tag}</code> not found.",
     "token_invalid": "❌ That token didn't work. Tokens expire after a few minutes — grab a new one in the game.",
@@ -229,7 +221,8 @@ STRINGS: dict[str, str] = {
     "rules_saved": "✅ Rules saved, I'll show them when a war starts:\n\n{rules}",
     "checklinks_title": "🔗 <b>Linked accounts · {clan}</b>",
     "checklinks_count": "✅ linked: {linked} · ❌ not linked: {missing}",
-    "checklinks_hint": "Find yourself. If you see ❌, tap your tag to copy it and send it to the bot in private chat",
+    "checklinks_hint": "Tap your tag in the table, paste it here and send it.",
+    "checklinks_group": "1. Tap your tag in the table to copy it.<br>2. Tap “💬 Message the bot” below.<br>3. Tap Start in private if shown.<br>4. Paste and send your tag.",
     "col_tag": "Tag",
     # --- language ---
     "language_choose": "Choose the bot language:",

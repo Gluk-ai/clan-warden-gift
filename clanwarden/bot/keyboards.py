@@ -149,7 +149,7 @@ def clan_buttons(
     if same_clan and (other := RELATED.get(action)):
         kb.button(text=t(MENU_LABELS[other]), callback_data=MenuCb(action=other + place))
     if private_url:
-        kb.button(text=t("btn_private"), url=private_url)
+        kb.button(text=t("btn_message_bot"), url=private_url)
     kb.button(text=t("btn_menu"), callback_data=MenuCb(action="main"))
     kb.adjust(2)
     return kb.as_markup()
