@@ -35,13 +35,10 @@ def next_in_cycle(cycle: tuple[int, ...], current: int) -> int:
     return cycle[0]
 
 
-def main_menu(t: Translator, is_group: bool, two_clans: bool = False) -> InlineKeyboardMarkup:
+def main_menu(t: Translator, is_group: bool) -> InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
-    if two_clans:
-        kb.button(text=t("btn_war_main"), callback_data=MenuCb(action="war-main"))
-        kb.button(text=t("btn_war_reserve"), callback_data=MenuCb(action="war-reserve"))
-    else:
-        kb.button(text=t("btn_war"), callback_data=MenuCb(action="war"))
+    # One button per topic: clan_buttons() under the answer switch to the reserve clan.
+    kb.button(text=t("btn_war"), callback_data=MenuCb(action="war"))
     kb.button(text=t("btn_missed"), callback_data=MenuCb(action="missed"))
     kb.button(text=t("btn_me"), callback_data=MenuCb(action="me"))
     kb.button(text=t("btn_stats"), callback_data=MenuCb(action="stats"))

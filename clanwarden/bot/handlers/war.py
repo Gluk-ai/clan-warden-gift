@@ -153,10 +153,8 @@ async def cmd_war(
 
 
 @router.message(Command("menu"))
-async def cmd_menu(message: Message, t: Translator, chat_settings: ChatSettings | None, db: Database) -> None:
-    _, reserve = await group_clans(chat_settings, db)
-    markup = main_menu(t, is_group(message), bool(reserve))
-    await reply(message, t("menu_prompt"), chat_settings, reply_markup=markup)
+async def cmd_menu(message: Message, t: Translator, chat_settings: ChatSettings | None) -> None:
+    await reply(message, t("menu_prompt"), chat_settings, reply_markup=main_menu(t, is_group(message)))
 
 
 @router.callback_query(MenuCb.filter())
@@ -177,8 +175,7 @@ async def on_menu(
     group = is_group(message)
 
     if action == "main":
-        _, reserve = await group_clans(chat_settings, db)
-        text, markup = t("menu_prompt"), main_menu(t, group, bool(reserve))
+        text, markup = t("menu_prompt"), main_menu(t, group)
     elif action == "help":
         text, markup = t("help_group"), back_button(t)
     elif action == "settings":

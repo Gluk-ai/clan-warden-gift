@@ -61,8 +61,7 @@ STRINGS: dict[str, str] = {
         "Done!\n"
         "\n"
         "⚔️ <b>Commands</b>\n"
-        "/osnova — main clan's war\n"
-        "/rezerv — reserve clan's war\n"
+        "/war — current war; buttons under the answer switch between main and reserve\n"
         "/missed — who hasn't attacked yet\n"
         "/me — my attacks\n"
         "/stats — player stats\n"
@@ -241,15 +240,12 @@ STRINGS: dict[str, str] = {
     "clan_reserve": "🛡 <b>RESERVE CLAN</b>",
     "btn_main": "🏰 Main",
     "btn_reserve": "🛡 Reserve",
-    "btn_war_main": "⚔️ Main clan war",
-    "btn_war_reserve": "⚔️ Reserve clan war",
     "btn_warlog": "📜 Past wars",
     "link_ready": "\n\n🔔 Done! I'll remind you personally if you have attacks left near the end of a war.",
     "notify_need_start": "First open me in private chat and press Start: Telegram won't let a bot message you first. Reminders will turn on by themselves.",
     "notify_need_link": "\n\nI don't know your account yet. Send me your in-game tag in private chat, e.g. <code>#2PP</code>.",
     "err_bad_player_tag": "I didn't get that. Examples:\n<code>/stats</code> — main clan\n<code>/stats rezerv</code> — reserve clan\n<code>/stats 1</code> — last war only\n<code>/stats #TAG</code> — one player",
-    "cmd_osnova": "Main clan's war",
-    "cmd_rezerv": "Reserve clan's war",
+    "cmd_war": "War: main and reserve clans",
     "backup_caption": "💾 Bot database backup, {date}. Keep this file: players' links can be restored from it. Don't forward it, it contains players' Telegram IDs.",
     "timezone_set": "✅ Your time zone: <b>{zone}</b>, it's {time} for you now.\nNo personal reminders from 22:00 to 08:00 your time. The group stays on Kyiv time.",
     "timezone_current": "🕒 Your time zone: <b>{zone}</b>, it's {time} now.\nChange it: <code>/timezone Toronto</code>",
