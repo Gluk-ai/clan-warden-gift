@@ -76,6 +76,7 @@ STRINGS: dict[str, str] = {
         "Buttons under an answer switch between the main and reserve clans.\n"
         "\n"
         "👤 <b>Your settings</b>\n"
+        "/checklinks — who has linked an account and who hasn't\n"
         "<code>/link #TAG</code> — link an account\n"
         "/unlink — your accounts, unlink\n"
         "/notify — personal reminders: off or on\n"
@@ -90,7 +91,6 @@ STRINGS: dict[str, str] = {
         "\n"
         "🔧 <b>Admins</b>\n"
         "/settings — settings on buttons\n"
-        "/checklinks — who hasn't linked an account\n"
         "/kick — add a player to the blacklist (it explains how)\n"
         "/kicked — the blacklist\n"
         "<code>/setrules text</code> — clan rules shown when a war starts\n"
@@ -142,6 +142,7 @@ STRINGS: dict[str, str] = {
     "btn_cwl": "🏆 CWL",
     "btn_cwl_table": "📊 CWL standings",
     "btn_stats": "📈 Stats",
+    "btn_links": "🔗 Linked accounts",
     "btn_settings": "⚙️ Settings",
     "btn_rules": "📌 Rules",
     "btn_help": "❓ How to use",
@@ -209,13 +210,10 @@ STRINGS: dict[str, str] = {
     "rules_cleared": "Rules cleared.\nSet them: <code>/setrules First attack — mirror…</code> (multiple lines are fine)",
     "rules_too_long": "Too long — {n} characters max.",
     "rules_saved": "✅ Rules saved, I'll show them when a war starts:\n\n{rules}",
-    "checklinks_need_clan": "Connect a clan first: /setclan #TAG",
-    "checklinks_title": "❗ <b>Accounts not linked: {n}</b>",
-    "checklinks_count": "{clan} · linked {linked} of {total}",
-    "checklinks_everyone": "👥 All accounts: {n}",
-    "checklinks_hint": "Everyone can link themselves: send the bot their in-game tag in private chat. Tap a tag to copy it",
+    "checklinks_title": "🔗 <b>Linked accounts · {clan}</b>",
+    "checklinks_count": "✅ linked: {linked} · ❌ not linked: {missing}",
+    "checklinks_hint": "Find yourself. If you see ❌, tap your tag to copy it and send it to the bot in private chat",
     "col_tag": "Tag",
-    "checklinks_all": "🎉 Every member has linked their account.",
     # --- language ---
     "language_choose": "Choose the bot language:",
     "language_set": "✅ Language: {name}",
@@ -260,7 +258,7 @@ STRINGS: dict[str, str] = {
     "cmd_unlink": "Unlink an account",
     "cmd_kick": "Blacklist a player",
     "cmd_kicked": "Blacklist",
-    "cmd_checklinks": "Who hasn't linked an account",
+    "cmd_checklinks": "Who has linked an account and who hasn't",
     "cmd_settings": "Group settings",
     "warlog_title": "📜 <b>{clan}</b> · last wars: {n}",
     "warlog_empty": "📜 No past wars.",

@@ -1,4 +1,4 @@
-"""Group setup for admins: /setclan, /settopic, /settings, /setrules, /checklinks."""
+"""Group setup for admins: /setclan, /settopic, /settings, /setrules."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from aiogram.filters import Command, CommandObject
 from aiogram.types import CallbackQuery, Message
 
 from clanwarden import texts
-from clanwarden.bot.handlers.war import clan_name, render
+from clanwarden.bot.handlers.war import clan_name
 from clanwarden.bot.helpers import api_error_key, is_admin, is_group, reply
 from clanwarden.bot.keyboards import (
     AUTODELETE_CYCLE,
@@ -24,7 +24,6 @@ from clanwarden.coc.client import CocApiError, CocClient
 from clanwarden.coc.tags import normalize_tag
 from clanwarden.db import CHAT_TOGGLES, ChatSettings, Database
 from clanwarden.i18n import Translator
-from clanwarden.services.wars import WarService
 from clanwarden.texts import e
 
 router = Router(name="admin")
@@ -161,24 +160,3 @@ async def on_settings(
             texts.settings_text(t, chat, await clan_name(coc, chat)), reply_markup=settings_menu(t, chat)
         )
     await query.answer()
-
-
-@router.message(Command("checklinks"))
-async def cmd_checklinks(
-    message: Message,
-    command: CommandObject,
-    t: Translator,
-    chat_settings: ChatSettings | None,
-    db: Database,
-    wars: WarService,
-    coc: CocClient,
-) -> None:
-    if not await ensure_admin(message, t, chat_settings):
-        return
-    if not chat_settings or not chat_settings.clan_tag:
-        await reply(message, t("checklinks_need_clan"), chat_settings)
-        return
-    text, markup = await render(
-        "checklinks", t, arg=command.args, chat=chat_settings, user_id=None, db=db, wars=wars, coc=coc
-    )
-    await reply(message, text, chat_settings, reply_markup=markup)

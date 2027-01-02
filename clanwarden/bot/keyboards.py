@@ -67,6 +67,7 @@ def main_menu(t: Translator, is_group: bool) -> InlineKeyboardMarkup:
     kb.button(text=t("btn_warlog"), callback_data=MenuCb(action="warlog"))
     kb.button(text=t("btn_cwl"), callback_data=MenuCb(action="lvk"))
     kb.button(text=t("btn_cwl_table"), callback_data=MenuCb(action="lvktab"))
+    kb.button(text=t("btn_links"), callback_data=MenuCb(action="checklinks"))
     if is_group:
         kb.button(text=t("btn_rules"), callback_data=MenuCb(action="rules"))
         kb.button(text=t("btn_settings"), callback_data=MenuCb(action="settings"))

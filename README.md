@@ -106,6 +106,7 @@ For a long-running setup, wrap it in a systemd service.
 | `/missed` | anywhere | who hasn't used their attacks yet |
 | `/lvk` · `/lvktab` | anywhere | CWL round · group standings |
 | `/stats` | anywhere | player stats of the last war, with a button for the last 10; `/stats 20`, `/stats cwl` (current CWL season), `/stats #TAG` (one player) |
+| `/checklinks` | anywhere | who has linked an account and who hasn't; tap a tag to copy it |
 | `/link #TAG [TOKEN]` | anywhere | link an account (with a token, verified) |
 | `/unlink [#TAG]` | anywhere | unlink an account |
 | `/notify` | anywhere | personal reminders on/off |
@@ -117,7 +118,6 @@ For a long-running setup, wrap it in a systemd service.
 | `/settopic` · `/unsettopic` | group, admin | work only in this topic / in the whole chat |
 | `/settings` | group, admin | which notifications to send, reminder timing, mentions, auto-delete of replies |
 | `/setrules text` | group, admin | clan rules shown when a war starts and by `/rules` |
-| `/checklinks` | group, admin | clan members who haven't linked their account |
 | `/kick NAME reason` · `/kicked` | group, admin | remember a kicked player and warn when they get into a war again; the list |
 
 In private chat, `/war`, `/missed` and `/lvk` use the clan of your linked account, or pass a tag: `/war #TAG`.
@@ -285,6 +285,7 @@ python -m clanwarden
 | `/missed` | везде | кто ещё не провёл атаки |
 | `/lvk` · `/lvktab` | везде | раунд ЛВК · таблица группы |
 | `/stats` | везде | статистика игроков за последнюю войну, кнопкой — за 10; `/stats 20`, `/stats cwl` (текущий сезон ЛВК), `/stats #ТЕГ` (один игрок) |
+| `/checklinks` | везде | кто привязал аккаунт, а кто нет; тег копируется нажатием |
 | `/link #ТЕГ [ТОКЕН]` | везде | привязать аккаунт (с токеном — подтверждённо) |
 | `/unlink [#ТЕГ]` | везде | отвязать аккаунт |
 | `/notify` | везде | личные напоминания вкл/выкл |
@@ -296,7 +297,6 @@ python -m clanwarden
 | `/settopic` · `/unsettopic` | группа, админ | работать только в этой теме / во всём чате |
 | `/settings` | группа, админ | какие уведомления слать, за сколько часов напоминать, упоминания, автоудаление ответов |
 | `/setrules текст` | группа, админ | правила клана, бот покажет их в начале войны и по `/rules` |
-| `/checklinks` | группа, админ | кто из клана не привязал аккаунт |
 | `/kick НИК причина` · `/kicked` | группа, админ | запомнить выгнанного игрока и предупредить, если он снова попал в войну; список |
 
 В личке `/war`, `/missed` и `/lvk` работают для клана вашего привязанного аккаунта, либо укажите тег: `/war #ТЕГ`.
