@@ -171,7 +171,10 @@ class CocClient:
         """The current raid weekend or the last one; None if the clan has never raided."""
         data = await self._get(f"/clans/{encode_tag(clan_tag)}/capitalraidseasons?limit=1", ttl=300)
         items = data.get("items") or []
-        return RaidWeekend.from_api(items[0]) if items else None
+        raid = RaidWeekend.from_api(items[0]) if items else None
+        if raid and raid.looted and not raid.members:  # or the whole clan would look idle
+            raise CocApiError(200, "badResponse", "a raid with loot and no raiders")
+        return raid
 
     async def get_league_group(self, clan_tag: str) -> CwlGroup | None:
         """The CWL group, or None if the clan isn't in CWL right now."""

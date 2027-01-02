@@ -7,6 +7,7 @@ an "attacks" key and whether it's a list.
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -354,20 +355,25 @@ class RaidWeekend:
             ongoing=data.get("state") == "ongoing",
             start=parse_time(data.get("startTime")),
             end=parse_time(data.get("endTime")),
-            looted=int(data.get("capitalTotalLoot", 0)),
+            looted=int(data.get("capitalTotalLoot") or 0),
             members=tuple(
                 RaidMember(
                     tag=m.get("tag", ""),
                     name=m.get("name", "?"),
-                    attacks=int(m.get("attacks", 0)),
-                    limit=int(m.get("attackLimit", RAID_ATTACKS)) + int(m.get("bonusAttackLimit", 0)),
-                    looted=int(m.get("capitalResourcesLooted", 0)),
+                    attacks=int(m.get("attacks") or 0),
+                    limit=int(m.get("attackLimit") or RAID_ATTACKS) + int(m.get("bonusAttackLimit") or 0),
+                    looted=int(m.get("capitalResourcesLooted") or 0),
                 )
                 for m in data.get("members") or []
             ),
         )
 
-    def with_clan(self, clan: Clan) -> list[RaidMember]:
-        """Everyone who is in the clan now, with attacks made or not."""
+    def with_clan(self, clan: Clan, elsewhere: Collection[str] = ()) -> list[RaidMember]:
+        """Everyone in the clan now, with attacks made or not. Without those who have raided in
+        another clan: the game lets a player raid for one clan per weekend."""
         made = {m.tag: m for m in self.members}
-        return [made.get(m.tag) or RaidMember(m.tag, m.name, 0, RAID_ATTACKS, 0) for m in clan.members]
+        return [
+            made.get(m.tag) or RaidMember(m.tag, m.name, 0, RAID_ATTACKS, 0)
+            for m in clan.members
+            if m.tag in made or m.tag not in elsewhere
+        ]

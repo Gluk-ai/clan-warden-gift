@@ -1,9 +1,13 @@
 """Clan Capital raid weekends: the page and the single Sunday reminder."""
 
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
+import pytest
+
 from clanwarden import texts
+from clanwarden.coc.client import CocApiError, CocClient
 from clanwarden.coc.models import Clan, ClanMember, RaidWeekend
 from clanwarden.i18n import Translator
 from clanwarden.services.raids import Raids
@@ -27,8 +31,12 @@ def raider(tag, name, attacks, bonus=0, looted=1000):
     }
 
 
-def weekend(state="ongoing"):
-    raiders = [raider("#A", "Done", 6, 1, 90000), raider("#B", "Bonus", 5, 1), raider("#G", "Gone", 1)]
+def weekend(state="ongoing", raiders=None):
+    raiders = raiders or [
+        raider("#A", "Done", 6, 1, 90000),
+        raider("#B", "Bonus", 5, 1),
+        raider("#G", "Gone", 1),
+    ]
     return RaidWeekend.from_api(
         {
             "state": state,
@@ -40,7 +48,7 @@ def weekend(state="ongoing"):
     )
 
 
-MEMBERS = {"#A": "Done", "#B": "Bonus", "#Z": "Zero <b>"}
+MEMBERS = {"#A": "Done", "#B": "Bonus", "#Z": "Zero <b>", "#M": "Moved"}
 CLAN = Clan(MAIN, "Our <Clan>", 10, True, tuple(ClanMember(tag, n, "member") for tag, n in MEMBERS.items()))
 
 
@@ -69,10 +77,10 @@ async def test_one_reminder_on_sunday_evening(two_clans):  # noqa: F811
 
     class Coc:
         async def get_raid_weekend(self, tag):
-            return weekend() if tag == MAIN else None
+            return weekend(raiders=None if tag == MAIN else [raider("#M", "Moved", 5)])
 
         async def get_clan(self, tag):
-            return CLAN
+            return CLAN if tag == MAIN else replace(CLAN, members=())
 
     await db.save_link("#Z", 42, "Zero", False)
     raids = Raids(Bot(), db, Coc())
@@ -87,3 +95,20 @@ async def test_one_reminder_on_sunday_evening(two_clans):  # noqa: F811
     ((chat_id, text),) = sent
     assert chat_id == GROUP_ID and "end in 14h" in text
     assert '<a href="tg://user?id=42">Zero &lt;b&gt;</a> — 0/5' in text and "Done" not in text
+    assert "Moved" not in text  # has already raided in the reserve clan
+
+
+async def test_incomplete_answers(monkeypatch):
+    client = CocClient("token")
+    answer = {"state": "ongoing", "endTime": api_time(END), "capitalTotalLoot": None}
+
+    async def get(path, ttl=None):
+        return {"items": [answer]}
+
+    monkeypatch.setattr(client, "_get", get)
+    assert (await client.get_raid_weekend("#OURS")).members == ()  # nobody has started yet
+    answer["members"] = [{**raider("#A", "A", 5), "bonusAttackLimit": None, "capitalResourcesLooted": None}]
+    assert (await client.get_raid_weekend("#OURS")).members[0].left == 0
+    answer |= {"members": None, "capitalTotalLoot": 5000}  # somebody did attack, but who?
+    with pytest.raises(CocApiError):
+        await client.get_raid_weekend("#OURS")

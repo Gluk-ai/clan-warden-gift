@@ -16,6 +16,7 @@ from clanwarden.coc.models import War, WarState, parse_time
 from clanwarden.db import Database
 from clanwarden.i18n import Translator
 from clanwarden.services.notifications import LOCAL_TZ
+from clanwarden.services.raids import raided_elsewhere
 from clanwarden.services.wars import WarService
 
 
@@ -63,12 +64,13 @@ async def view_targets(t: Translator, wars: WarService, clan_tag: str) -> str:
     return texts.targets_page(t, war, _now()) if war else t("not_in_war")
 
 
-async def view_raid(t: Translator, coc: CocClient, clan_tag: str) -> str:
+async def view_raid(t: Translator, coc: CocClient, clan_tag: str, other_clans: list[str]) -> str:
     raid = await coc.get_raid_weekend(clan_tag)
     if not raid:
         return t("raid_none")
     clan = await coc.get_clan(clan_tag)
-    return texts.raid_page(t, clan.name, raid, raid.with_clan(clan), _now())
+    players = raid.with_clan(clan, await raided_elsewhere(coc, raid, other_clans))
+    return texts.raid_page(t, clan.name, raid, players, _now())
 
 
 async def view_cwl(t: Translator, wars: WarService, clan_tag: str, kicked: Collection[str] = ()) -> str:

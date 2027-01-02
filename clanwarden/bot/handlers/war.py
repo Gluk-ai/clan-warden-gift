@@ -108,7 +108,8 @@ async def render(
         elif action == "missed":
             text = await views.view_missed(t, wars, clan_tag, kicked)
         elif action == "raid":
-            text = await views.view_raid(t, coc, clan_tag)
+            others = [tag for tag in await group_clans(chat, db) if tag and tag != clan_tag]
+            text = await views.view_raid(t, coc, clan_tag, others)
         elif action == "lvk":
             text = await views.view_cwl(t, wars, clan_tag, kicked)
         elif action == "lvktab":
