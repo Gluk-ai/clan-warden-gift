@@ -9,7 +9,12 @@ import logging
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
-from aiogram.types import BotCommand, BotCommandScopeAllGroupChats, BotCommandScopeAllPrivateChats
+from aiogram.types import (
+    BotCommand,
+    BotCommandScopeAllChatAdministrators,
+    BotCommandScopeAllGroupChats,
+    BotCommandScopeAllPrivateChats,
+)
 
 from clanwarden.bot.handlers import accounts, admin, common, kicked, war
 from clanwarden.bot.middlewares import ChatContextMiddleware
@@ -24,9 +29,11 @@ from clanwarden.services.wars import WarService
 
 log = logging.getLogger(__name__)
 
-# Only what players need daily. Everything else works too and is reachable from /menu and /info.
-PRIVATE_COMMANDS = ("menu", "war", "missed", "stats", "notify", "info")
-GROUP_COMMANDS = ("menu", "war", "missed", "stats", "link", "info")
+# One-time setup (/setclan, /settopic, ...) is left out: it is described in /info.
+CLAN_COMMANDS = ("menu", "war", "missed", "stats", "lvk", "lvktab", "warlog")
+PRIVATE_COMMANDS = (*CLAN_COMMANDS, "notify", "timezone", "unlink", "info")
+GROUP_COMMANDS = (*CLAN_COMMANDS, "link", "info")
+ADMIN_COMMANDS = (*GROUP_COMMANDS, "kick", "kicked", "checklinks", "settings")
 
 
 def build_dispatcher(db: Database | None, coc: CocClient | None, wars: WarService | None) -> Dispatcher:
@@ -43,11 +50,12 @@ def build_dispatcher(db: Database | None, coc: CocClient | None, wars: WarServic
 
 
 async def register_commands(bot: Bot) -> None:
-    """Publish Telegram's "/" menu: one Ukrainian list for everybody."""
+    """Publish Telegram's "/" menu in Ukrainian; group admins also see their own commands."""
     t = Translator()
     for names, scope in (
         (PRIVATE_COMMANDS, BotCommandScopeAllPrivateChats()),
         (GROUP_COMMANDS, BotCommandScopeAllGroupChats()),
+        (ADMIN_COMMANDS, BotCommandScopeAllChatAdministrators()),
     ):
         commands = [BotCommand(command=name, description=t(f"cmd_{name}")) for name in names]
         await bot.set_my_commands(commands, scope=scope)

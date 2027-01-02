@@ -4,7 +4,7 @@ from datetime import timedelta
 
 import pytest
 
-from clanwarden.app import GROUP_COMMANDS, PRIVATE_COMMANDS
+from clanwarden.app import ADMIN_COMMANDS, PRIVATE_COMMANDS, register_commands
 from clanwarden.bot.keyboards import clan_buttons, main_menu
 from clanwarden.coc.models import War
 from clanwarden.i18n import CATALOGS, Translator
@@ -119,8 +119,29 @@ def test_buttons_and_menu_commands_are_valid():
     clans = [("m:stats-main-10", False), ("m:stats-reserve-10", True)]  # the period stays
     assert stats(period="10") == [periods, clans, [("m:main", False)]]
     assert stats(period="10", reserve=False) == [periods, [("m:main", False)]]
-    for name in {*GROUP_COMMANDS, *PRIVATE_COMMANDS}:
+    for name in {*ADMIN_COMMANDS, *PRIVATE_COMMANDS}:
         assert name.isascii() and all(f"cmd_{name}" in c for c in CATALOGS.values())
+
+
+async def test_command_lists_and_every_listed_command_works(two_clans):
+    feed, _ = two_clans
+    lists = {}
+
+    class Bot:
+        async def set_my_commands(self, commands, scope):
+            lists[scope.type] = [c.command for c in commands]
+
+        async def delete_my_commands(self, scope, language_code):
+            pass
+
+    await register_commands(Bot())
+    players, admins = lists["all_group_chats"], lists["all_chat_administrators"]
+    assert "lvk" in players and "me" not in players and "kick" not in players
+    assert set(players) < set(admins) and "kick" in admins
+    for name in admins:
+        assert await feed(msg_update(f"/{name}", chat_id=GROUP_ID, user_id=ADMIN_ID)), name
+    for name in lists["all_private_chats"]:
+        assert "I didn't get that" not in (await feed(private(f"/{name}")))[0], name
 
 
 async def test_checklinks_for_the_reserve(two_clans):
