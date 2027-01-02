@@ -63,6 +63,7 @@ STRINGS: dict[str, str] = {
         "⚔️ <b>War</b>\n"
         "/war — current war\n"
         "/missed — who hasn't attacked yet\n"
+        "/rules — clan rules\n"
         "\n"
         "🏆 <b>CWL</b>\n"
         "/lvk — current round\n"
@@ -142,6 +143,7 @@ STRINGS: dict[str, str] = {
     "btn_cwl_table": "📊 CWL standings",
     "btn_stats": "📈 Stats",
     "btn_settings": "⚙️ Settings",
+    "btn_rules": "📌 Rules",
     "btn_help": "❓ How to use",
     "btn_refresh": "🔄 Refresh",
     "btn_menu": "« Menu",
@@ -203,6 +205,7 @@ STRINGS: dict[str, str] = {
     "settopic_need_topic": "Send this command inside the topic where the bot should work.",
     "settopic_done": "✅ From now on I'll reply and post notifications only in this topic.",
     "unsettopic_done": "✅ I'll work in the whole chat now.",
+    "rules_empty": "📌 No rules yet. A group admin can add them: <code>/setrules text</code>",
     "rules_cleared": "Rules cleared.\nSet them: <code>/setrules First attack — mirror…</code> (multiple lines are fine)",
     "rules_too_long": "Too long — {n} characters max.",
     "rules_saved": "✅ Rules saved, I'll show them when a war starts:\n\n{rules}",
@@ -244,6 +247,7 @@ STRINGS: dict[str, str] = {
     "stats_vs": "vs {name}",
     # --- bot command descriptions ---
     "cmd_menu": "Everything on buttons",
+    "cmd_rules": "Clan rules",
     "cmd_missed": "Who hasn't attacked yet",
     "cmd_link": "Link your account",
     "cmd_notify": "Personal reminders: off / on",

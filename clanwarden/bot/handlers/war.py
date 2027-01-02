@@ -174,6 +174,12 @@ async def cmd_menu(message: Message, t: Translator, chat_settings: ChatSettings 
     await reply(message, t("menu_prompt"), chat_settings, reply_markup=main_menu(t, is_group(message)))
 
 
+@router.message(Command("rules"))
+async def cmd_rules(message: Message, t: Translator, chat_settings: ChatSettings | None) -> None:
+    text = texts.rules_page(t, chat_settings.rules) if chat_settings else t("group_only")
+    await reply(message, text, chat_settings)
+
+
 @router.callback_query(MenuCb.filter())
 async def on_menu(
     query: CallbackQuery,
@@ -196,6 +202,8 @@ async def on_menu(
         text, markup = t("menu_prompt"), main_menu(t, group)
     elif action == "help":
         text, markup = t("help_group"), back_button(t)
+    elif action == "rules" and chat_settings:
+        text, markup = texts.rules_page(t, chat_settings.rules), back_button(t)
     elif action == "timezone":
         zone, now = await db.user_timezone(query.from_user.id) or LOCAL_TZ.key, datetime.now(UTC)
         text, markup = texts.timezone_page(t, zone, now), timezone_menu(t, zone, now)

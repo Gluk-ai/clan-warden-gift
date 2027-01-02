@@ -68,6 +68,7 @@ def main_menu(t: Translator, is_group: bool) -> InlineKeyboardMarkup:
     kb.button(text=t("btn_cwl"), callback_data=MenuCb(action="lvk"))
     kb.button(text=t("btn_cwl_table"), callback_data=MenuCb(action="lvktab"))
     if is_group:
+        kb.button(text=t("btn_rules"), callback_data=MenuCb(action="rules"))
         kb.button(text=t("btn_settings"), callback_data=MenuCb(action="settings"))
     else:
         kb.button(text=t("btn_timezone"), callback_data=MenuCb(action="timezone"))
