@@ -20,6 +20,11 @@ CATALOGS: dict[str, dict[str, str]] = {
     "uk": uk.STRINGS,
 }
 
+for catalog in CATALOGS.values():
+    template = catalog["help_group"]
+    catalog["help_member"] = template.replace("{admin_help}", "")
+    catalog["help_group"] = template.replace("{admin_help}", catalog["admin_help"])
+
 LANGUAGE_NAMES = {code: catalog["language_name"] for code, catalog in CATALOGS.items()}
 
 

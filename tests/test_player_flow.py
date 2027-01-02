@@ -234,12 +234,51 @@ async def test_health_tells_why_the_bot_is_silent(two_clans, monkeypatch):
         assert "maintenance" in out.lower() and "No successful update since" in out
 
 
-async def test_a_player_of_another_clan_reaches_every_page_in_private(env):  # noqa: F811
+async def test_group_member_reaches_every_page_in_private(env):  # noqa: F811
     feed, db, session = env
-    await db.save_link("#P1", PLAYER_ID, "Alice", False)  # no group is connected at all
+    await db.set_chat_clan(GROUP_ID, MAIN)
     for page, button in (("m:lvk", "m:lvktab"), ("m:stats", "m:warlog")):
         await feed(callback_update(page, chat_id=PLAYER_ID, user_id=PLAYER_ID))
         rows = [c for c in session.calls if getattr(c, "reply_markup", None)][-1].reply_markup.inline_keyboard
-        assert button in [b.callback_data for row in rows for b in row]
+        assert f"{button}-main" in [b.callback_data for row in rows for b in row]
     await feed(private("/war #2QQ"))
     assert not session.calls[-1].reply_markup  # somebody else's clan: nothing to switch to
+
+
+async def test_private_access_tracks_group_and_reserve(two_clans, monkeypatch):
+    from types import SimpleNamespace
+
+    from aiogram.methods import GetChatMember
+
+    feed, db = two_clans
+    await db.set_chat_rules(GROUP_ID, "Mirror first")
+    assert "Mirror first" in (await feed(private("/rules")))[0]
+    assert "/settings" not in (await feed(private("/help")))[0]
+    original = test_bot_smoke.FakeSession.make_request
+
+    async def left(self, bot, method, **kwargs):
+        if isinstance(method, GetChatMember):
+            return SimpleNamespace(status="left")
+        return await original(self, bot, method, **kwargs)
+
+    monkeypatch.setattr(test_bot_smoke.FakeSession, "make_request", left)
+    guest = Translator("en")("guest_help")
+    for command in ("/start", "/war@cocwarbot", "/checklinks", "/rules", "/menu", "/stats", "/raid"):
+        assert await feed(private(command)) == [guest]
+    assert await feed(callback_update("m:rules", chat_id=PLAYER_ID, user_id=PLAYER_ID)) == []
+
+    async def player(self, tag):
+        return test_bot_smoke.Player(tag, "Bob", 15, test_bot_smoke.PlayerClan(RESERVE, "Reserve"))
+
+    roster = [SimpleNamespace(tag="#2PL")]
+
+    async def get_clan(self, tag):
+        return SimpleNamespace(members=roster if tag == RESERVE else [])
+
+    monkeypatch.setattr(test_bot_smoke.FakeCoc, "get_player", player)
+    monkeypatch.setattr(test_bot_smoke.FakeCoc, "get_clan", get_clan)
+    await feed(private("#2PL"))
+    assert "Mirror first" in (await feed(private("/rules")))[0]
+    roster.clear()
+    assert await feed(private("/rules")) == [guest]
+    assert await feed(callback_update("m:rules", chat_id=PLAYER_ID, user_id=PLAYER_ID)) == []

@@ -42,7 +42,7 @@ async def cmd_start(
 
 @router.message(Command("info", "help"))
 async def cmd_help(message: Message, t: Translator, chat_settings: ChatSettings | None) -> None:
-    await reply(message, t("help_group"), chat_settings)
+    await reply(message, t("help_group" if chat_settings else "help_member"), chat_settings)
 
 
 @router.message(Command("language"))

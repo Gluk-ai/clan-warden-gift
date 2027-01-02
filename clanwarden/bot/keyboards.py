@@ -86,7 +86,9 @@ def next_in_cycle(cycle: tuple[int, ...], current: int) -> int:
 def main_menu(t: Translator, is_group: bool) -> InlineKeyboardMarkup:
     kb = InlineKeyboardBuilder()
     # One button per topic: clan_buttons() under the answer lead to the reserve clan and RELATED.
-    topics = ["war", "targets", "missed", "stats", "lvk", "checklinks", "rules" if is_group else "timezone"]
+    topics = ["war", "targets", "missed", "stats", "lvk", "checklinks", "rules"]
+    if not is_group:
+        topics.append("timezone")
     for action in (*topics, "help"):
         kb.button(text=t(MENU_LABELS[action]), callback_data=MenuCb(action=action))
     kb.adjust(2)
