@@ -351,6 +351,17 @@ class Database:
     async def set_chat_clan(self, chat_id: int, clan_tag: str | None) -> None:
         await self._update_chat(chat_id, "clan_tag", clan_tag)
 
+    async def connect_clan(self, chat_id: int, clan_tag: str) -> bool:
+        """False if another group already has a clan; one statement, so two groups can't both win."""
+        await self.ensure_chat(chat_id)
+        cur = await self.conn.execute(
+            "UPDATE chats SET clan_tag = ? WHERE chat_id = ? AND (clan_tag IS NOT NULL OR NOT EXISTS"
+            " (SELECT 1 FROM chats WHERE clan_tag IS NOT NULL))",
+            (clan_tag, chat_id),
+        )
+        await self.conn.commit()
+        return cur.rowcount > 0
+
     async def set_chat_thread(self, chat_id: int, thread_id: int | None) -> None:
         await self._update_chat(chat_id, "thread_id", thread_id)
 

@@ -7,6 +7,7 @@ middleware → filters → handler → database → reply.
 
 from __future__ import annotations
 
+import asyncio
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
@@ -315,7 +316,12 @@ async def test_other_groups_are_ignored_once_a_clan_is_connected(env):
     feed, db, _ = env
     other = -2002
     assert await feed(msg_update("/menu", chat_id=other, user_id=ADMIN_ID))
-    await db.set_chat_clan(GROUP_ID, "#OURS")
+    # Two groups at the same moment: only one gets connected, and it may change its clan later.
+    assert await asyncio.gather(db.connect_clan(GROUP_ID, "#OLD"), db.connect_clan(other, "#OLD")) == [
+        True,
+        False,
+    ]
+    assert await db.connect_clan(GROUP_ID, "#OURS")
     assert await feed(msg_update("/setclan #OURS", chat_id=other, user_id=ADMIN_ID)) == []
     assert await feed(callback_update("m:war", chat_id=other, user_id=ADMIN_ID)) == []
     assert [c.chat_id for c in await db.configured_chats()] == [GROUP_ID]
