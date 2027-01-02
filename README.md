@@ -106,7 +106,6 @@ For a long-running setup, wrap it in a systemd service.
 | `/missed` | anywhere | who hasn't used their attacks yet |
 | `/lvk` · `/lvktab` | anywhere | CWL round · group standings |
 | `/stats` | anywhere | player stats of the last war, with a button for the last 10; `/stats 20`, `/stats cwl` (current CWL season), `/stats #TAG` (one player) |
-| `/me` | anywhere | my accounts and my attacks in the current war |
 | `/link #TAG [TOKEN]` | anywhere | link an account (with a token, verified) |
 | `/unlink [#TAG]` | anywhere | unlink an account |
 | `/notify` | anywhere | personal reminders on/off |
@@ -285,7 +284,6 @@ python -m clanwarden
 | `/missed` | везде | кто ещё не провёл атаки |
 | `/lvk` · `/lvktab` | везде | раунд ЛВК · таблица группы |
 | `/stats` | везде | статистика игроков за последнюю войну, кнопкой — за 10; `/stats 20`, `/stats cwl` (текущий сезон ЛВК), `/stats #ТЕГ` (один игрок) |
-| `/me` | везде | мои аккаунты и мои атаки в текущей войне |
 | `/link #ТЕГ [ТОКЕН]` | везде | привязать аккаунт (с токеном — подтверждённо) |
 | `/unlink [#ТЕГ]` | везде | отвязать аккаунт |
 | `/notify` | везде | личные напоминания вкл/выкл |

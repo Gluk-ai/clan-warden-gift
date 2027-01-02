@@ -39,7 +39,7 @@ def test_war_parsing_and_attacks_left():
     war = War.from_api(war_json())
     assert war.state is WarState.IN_WAR
     assert war.total_attacks == 4
-    bob = war.find_member("#P2")
+    bob = war.clan.members[1]
     assert war.attacks_left(bob) == 2
     assert [m.name for m in war.members_with_attacks_left()] == ["Bob"]
 

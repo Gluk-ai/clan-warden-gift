@@ -49,15 +49,6 @@ STRINGS: dict[str, str] = {
     "cwl_table_title": "📊 <b>CWL standings</b> · season {season}",
     "cwl_table_note": "<i>Stars include +10 for each war win. Destruction is the total over all wars.</i>",
     # --- accounts ---
-    "accounts_none": "I don't know your account yet.\n\nSend me your in-game tag in private chat, or write here: <code>/link #TAG</code>\nThe tag is in your profile, under your name.",
-    "accounts_title": "👤 <b>Your accounts</b>",
-    "acc_left": "attack left",
-    "acc_missed": "attack missed",
-    "acc_prep": "preparation day",
-    "acc_none": "not in the current war",
-    "acc_once": "one attack in CWL",
-    "acc_unknown": "the game didn't answer, try later",
-    "acc_unverified_hint": "<i>✅ — verified account, ▫️ — regular. Reminders work for both.</i>",
     # --- help ---
     "help_group": (
         "❓ <b>How to use the bot</b>\n"
@@ -72,7 +63,6 @@ STRINGS: dict[str, str] = {
         "⚔️ <b>Commands</b>\n"
         "/war — current war; buttons under the answer switch between main and reserve\n"
         "/missed — who hasn't attacked yet\n"
-        "/me — my attacks\n"
         "/stats — player stats\n"
         "/warlog — results of past wars\n"
         "/lvk — CWL round, /lvktab — CWL standings\n"
@@ -134,7 +124,6 @@ STRINGS: dict[str, str] = {
     "btn_missed": "❗ Who hasn't attacked",
     "btn_cwl": "🏆 CWL",
     "btn_cwl_table": "📊 CWL standings",
-    "btn_me": "👤 My attacks",
     "btn_stats": "📈 Stats",
     "btn_settings": "⚙️ Settings",
     "btn_help": "❓ How to use",
@@ -238,7 +227,6 @@ STRINGS: dict[str, str] = {
     "stats_vs": "vs {name}",
     # --- bot command descriptions ---
     "cmd_menu": "Everything on buttons",
-    "cmd_me": "My attacks",
     "cmd_missed": "Who hasn't attacked yet",
     "cmd_link": "Link your account",
     "cmd_notify": "Personal reminders: off / on",

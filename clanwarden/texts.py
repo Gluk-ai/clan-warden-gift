@@ -294,52 +294,6 @@ def cwl_table(t: Translator, group: CwlGroup, standings: list[CwlStanding], our_
     return f"<p>{title}</p>{table}<footer>{t('cwl_table_note')}</footer>"
 
 
-# --- accounts ---
-
-ACCOUNT_SIGNS = {"left": "⏳", "missed": "❗", "prep": "🛡", "once": "·", "none": "–", "unknown": "❔"}
-
-
-def my_accounts(t: Translator, links: list[Link], wars: dict[str, War | None]) -> str:
-    if not links:
-        return t("accounts_none")
-    # One attack per war in CWL, two otherwise; accounts may be in different wars.
-    attacks = max((war.attacks_per_member for war in wars.values() if war), default=1)
-    used_signs: set[str] = set()
-
-    def sign(key: str) -> Cell:
-        used_signs.add(key)
-        return ACCOUNT_SIGNS[key], 2
-
-    rows = []
-    for link in links:
-        row: list[Cell] = [
-            f"{'✅' if link.verified else '▫️'} {clean_name(link.player_name or link.player_tag)}"
-        ]
-        war = wars.get(link.player_tag)
-        member = war.find_member(link.player_tag) if war and war.state is not WarState.NOT_IN_WAR else None
-        for n in range(attacks):
-            if member and n < len(member.attacks):
-                row += _attack_cells(member.attacks[n].stars, member.attacks[n].destruction)
-            elif link.player_tag not in wars:
-                row.append(sign("unknown"))  # the game API didn't answer
-            elif not member:
-                row.append(sign("none"))
-            elif n >= war.attacks_per_member:
-                row.append(sign("once"))
-            elif war.state is WarState.PREPARATION:
-                row.append(sign("prep"))
-            else:
-                row.append(sign("missed" if war.state is WarState.ENDED else "left"))
-        rows.append(row)
-    heads = [(t("stats_col_attack", n=n + 1), 2) for n in range(attacks)]
-    legend = [f"{mark} {t(f'acc_{key}')}" for key, mark in ACCOUNT_SIGNS.items() if key in used_signs]
-    notes = [" · ".join(legend)] if legend else []
-    if any(not link.verified for link in links):
-        notes.append(t("acc_unverified_hint"))
-    footer = f"<footer>{'<br>'.join(notes)}</footer>" if notes else ""
-    return f"<p>{t('accounts_title')}</p>{grid([t('stats_col_player'), *heads], rows, left=0)}{footer}"
-
-
 # --- stats ---
 
 STATS_TOP = 3  # the rest is folded so that the table doesn't flood the chat
