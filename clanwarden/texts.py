@@ -80,6 +80,11 @@ def grid(
     return table(rows[:top]) + fold(more, table(rows[top:]))
 
 
+def copy_button(tag: str) -> str:
+    """A tag inside a table: one tap copies it."""
+    return f'<tg-button type="copy_text" text="{e(tag)}">{e(tag)}</tg-button>'
+
+
 def fmt_duration(t: Translator, delta: timedelta) -> str:
     total = int(delta.total_seconds())
     if total <= 0:
@@ -237,7 +242,8 @@ def rules_page(t: Translator, rules: str | None) -> str:
 def notify_battle_start(t: Translator, war: War, now: datetime, rules: str | None) -> str:
     text = t("notify_start", title=war_title(t, war), timing=timing(t, war, now))
     if rules:
-        text += t("notify_rules", rules=e(rules))
+        # Folded: everybody has seen them, and they would push the war itself off the screen.
+        text += f"\n\n<blockquote expandable>{rules_page(t, rules)}</blockquote>"
     return text
 
 
@@ -302,19 +308,22 @@ def cwl_table(t: Translator, group: CwlGroup, standings: list[CwlStanding], our_
 # --- links ---
 
 
-def links_page(t: Translator, clan_name: str, missing: list[tuple[str, str]], total: int) -> str:
-    title = t("checklinks_title", clan=e(clan_name))
-    count = t("checklinks_count", linked=total - len(missing), total=total)
-    if not missing:
-        return f"<p>{title}<br>{count}<br>{t('checklinks_all')}</p>"
-    table = grid(
-        [t("checklinks_missing"), t("col_tag")],
-        [[clean_name(name), f"<code>{e(tag)}</code>"] for name, tag in missing],
-        left=0,
-        top=MISSED_TOP,
-        more=t("stats_more", n=len(missing) - MISSED_TOP),
-    )
-    return f"<p>{title}<br>{count}</p>{table}<footer>{t('checklinks_hint')}</footer>"
+def links_page(t: Translator, clan_name: str, members: list[tuple[str, str]], linked: Collection[str]) -> str:
+    """Who hasn't linked an account, and the whole clan folded below; members are (name, tag)."""
+    heads = [t("stats_col_player"), t("col_tag")]
+    missing = [[clean_name(name), copy_button(tag)] for name, tag in members if tag not in linked]
+    everyone = [
+        [f"{'✅' if tag in linked else '❌'} {clean_name(name)}", copy_button(tag)] for name, tag in members
+    ]
+    title = t("checklinks_title", n=len(missing))
+    count = t("checklinks_count", clan=e(clan_name), linked=len(members) - len(missing), total=len(members))
+    if missing:
+        more = t("stats_more", n=len(missing) - MISSED_TOP)
+        body = f"<p>{title}<br>{count}</p>{grid(heads, missing, left=0, top=MISSED_TOP, more=more)}"
+    else:
+        body = f"<p>{t('checklinks_all')}<br>{count}</p>"
+    everyone_table = fold(t("checklinks_everyone", n=len(members)), grid(heads, everyone, left=0))
+    return f"{body}{everyone_table}<footer>{t('checklinks_hint')}</footer>"
 
 
 # --- time zone ---
