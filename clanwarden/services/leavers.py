@@ -89,16 +89,16 @@ class Leavers:
                 return
             present |= {m.tag for m in members}
 
+        for key in [k for k in self._gone if k[0] == chat.chat_id and k[1] in present]:
+            del self._gone[key]
         asked = await self.db.sent_events(chat.chat_id, LEFT)
         for tag in asked & present:
             await self.db.unmark_sent(chat.chat_id, LEFT, tag)
         kicked = await self.db.kicked(chat.chat_id)
         for tag, (name, missed, weak) in (await bad_players(self.db, clans)).items():
-            key = (chat.chat_id, tag)
             if tag in present:
-                self._gone.pop(key, None)
                 continue
-            since = self._gone.setdefault(key, now)
+            since = self._gone.setdefault((chat.chat_id, tag), now)
             if tag in asked or tag in kicked or now - since < GRACE or is_quiet(now):
                 continue
             t = Translator(chat.language)
@@ -109,6 +109,8 @@ class Leavers:
                     self.bot, chat.chat_id, text, chat.thread_id, reply_markup=markup
                 )
             except TelegramForbiddenError:
-                return  # the notifier drops the settings of a group without the bot
+                log.warning("The bot was removed from chat %s — dropping its settings", chat.chat_id)
+                await self.db.delete_chat(chat.chat_id)
+                return
             if message_id:
                 await self.db.mark_sent(chat.chat_id, LEFT, tag)

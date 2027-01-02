@@ -3,6 +3,8 @@
 from datetime import timedelta
 from types import SimpleNamespace
 
+from aiogram.exceptions import TelegramForbiddenError
+
 from clanwarden.bot.keyboards import LeftCb
 from clanwarden.coc.client import CocApiError
 from clanwarden.coc.models import War
@@ -109,5 +111,38 @@ async def test_only_admins_answer(two_clans):  # noqa: F811
         "#2PG": ("Idle", "missed attacks: 2, 0–1⭐ attacks: 1")
     }
     await db.add_kicked(GROUP_ID, "#2PG", "Idle", "my own reason")
-    await feed(callback_update(add, chat_id=GROUP_ID, user_id=ADMIN_ID))
+    # Whatever button is pressed later, the message tells what the list says.
+    for button in (add, add.replace("kl:1", "kl:0")):
+        out = (await feed(callback_update(button, chat_id=GROUP_ID, user_id=ADMIN_ID)))[0]
+        assert "Blacklisted" in out and "Reason: my own reason" in out
     assert (await db.kicked(GROUP_ID))["#2PG"].reason == "my own reason"
+
+
+async def test_coming_back_restarts_the_hour(two_clans, monkeypatch):  # noqa: F811
+    _, db = two_clans
+    bot, coc, leavers = await _leavers(db)
+    await leavers.tick(NOW)
+    coc.members[RESERVE] = ["#2PG", "#2PR"]
+
+    async def nobody(db, clans):
+        return {}
+
+    with monkeypatch.context() as patch:  # while they are back, their record looks fine
+        patch.setattr("clanwarden.services.leavers.bad_players", nobody)
+        await leavers.tick(NOW + HOUR)
+    coc.members[RESERVE] = ["#2PL"]
+    await leavers.tick(NOW + 2 * HOUR)
+    assert bot.sent == []
+
+
+async def test_a_group_without_the_bot_is_forgotten(two_clans, monkeypatch):  # noqa: F811
+    _, db = two_clans
+    _, _, leavers = await _leavers(db)
+
+    async def forbidden(*args, **kwargs):
+        raise TelegramForbiddenError(method=None, message="bot was kicked")
+
+    monkeypatch.setattr("clanwarden.services.leavers.send_html", forbidden)
+    await leavers.tick(NOW)
+    await leavers.tick(NOW + HOUR)
+    assert await db.get_chat(GROUP_ID) is None

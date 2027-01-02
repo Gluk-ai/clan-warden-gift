@@ -377,6 +377,15 @@ class Database:
         )
         await self.conn.commit()
 
+    async def add_kicked_once(self, chat_id: int, tag: str, name: str, reason: str) -> None:
+        """Unlike add_kicked, never touches an existing entry: an admin may have given their own reason."""
+        await self.conn.execute(
+            "INSERT OR IGNORE INTO kicked (chat_id, player_tag, player_name, reason, added_at) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (chat_id, tag, name, reason, datetime.now(UTC).isoformat()),
+        )
+        await self.conn.commit()
+
     async def remove_kicked(self, chat_id: int, tag: str) -> bool:
         cur = await self.conn.execute(
             "DELETE FROM kicked WHERE chat_id = ? AND player_tag = ?", (chat_id, tag)
