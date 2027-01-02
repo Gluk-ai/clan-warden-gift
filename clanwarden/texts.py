@@ -9,11 +9,12 @@ we only need to escape ``<``, ``>`` and ``&`` — that's what ``e()`` does.
 
 from __future__ import annotations
 
+from collections import Counter
 from datetime import datetime, timedelta
 from html import escape
 
 from clanwarden.coc.models import CwlGroup, CwlStanding, War, WarMember, WarResult, WarState
-from clanwarden.db import ChatSettings, Link, PlayerStats, PlayerWar, WarRecord
+from clanwarden.db import ChatSettings, Link, PlayerStats, PlayerWar, WarAttack, WarRecord
 from clanwarden.i18n import LANGUAGE_NAMES, Translator
 from clanwarden.services.wars import CwlRound
 
@@ -225,6 +226,9 @@ def my_accounts(t: Translator, links: list[Link], wars: dict[str, War | None]) -
 # --- stats ---
 
 STATS_TOP = 10  # the rest is folded so that the table doesn't flood the chat
+STATS_MAX = 100  # per list: Telegram rejects messages over 500 blocks (table rows count) or 32768 characters
+UPHILL_GAP = 3  # an attack this many places up the map is worth praise
+WEAK_DESTRUCTION = 70  # two stars below this percentage is a weak attack
 # Invisible direction marks: left in a name, they could reorder the whole table row.
 BIDI_MARKS = dict.fromkeys([0x200E, 0x200F, *range(0x202A, 0x202F), *range(0x2066, 0x206A)])
 
@@ -245,11 +249,41 @@ def _fold(summary: str, body: str) -> str:
     return f"<details><summary>{summary}</summary>{body}</details>"
 
 
+def _cap(t: Translator, items: list[str]) -> list[str]:
+    rest = len(items) - STATS_MAX
+    return items if rest <= 0 else [*items[:STATS_MAX], t("stats_more", n=rest)]
+
+
+def _attackers(t: Translator, attacks: list[WarAttack]) -> str:
+    """`Ann ×2, Bob`: who made these attacks, the most frequent first."""
+    names = {a.tag: _stats_name(a.name) for a in attacks}
+    counts = Counter(a.tag for a in attacks).most_common()
+    return ", ".join(_cap(t, [names[tag] + (f" ×{n}" if n > 1 else "") for tag, n in counts]))
+
+
+def _uphill_lines(attacks: list[WarAttack]) -> list[str]:
+    """One line per player with the three best attacks, the strongest players first."""
+    players: dict[str, list[WarAttack]] = {}
+    for a in sorted(
+        (a for a in attacks if a.position - a.target >= UPHILL_GAP),
+        key=lambda a: (a.stars, a.position - a.target),
+        reverse=True,
+    ):
+        players.setdefault(a.tag, []).append(a)
+    lines = []
+    for own in players.values():
+        best = ", ".join(f"{a.position} → {a.target} ({a.stars}⭐)" for a in own[:3])
+        more = f" +{len(own) - 3}" if len(own) > 3 else ""
+        lines.append(f"<b>{_stats_name(own[0].name)}</b>: {best}{more}")
+    return lines
+
+
 def clan_stats(
     t: Translator,
     clan_name: str,
     record: WarRecord,
     players: list[PlayerStats],
+    attacks: list[WarAttack],
     *,
     season: str | None = None,
 ) -> str:
@@ -266,25 +300,51 @@ def clan_stats(
     ranked = sorted(
         (p for p in players if p.attacks_used), key=lambda p: (p.stars, p.avg_destruction), reverse=True
     )
-    if ranked:
-        # shortcut: no cap on rows, Telegram allows 500 blocks per message; split if a clan ever gets there
+    perfect: dict[int, list[str]] = {}
+    for p in ranked:
+        if p.perfect:
+            perfect.setdefault(p.stars, []).append(_stats_name(p.name))
+    if perfect:
+        lines = [t("stats_perfect", n=sum(map(len, perfect.values())))]
+        lines += [f"<b>{stars}⭐</b>: {', '.join(_cap(t, names))}" for stars, names in perfect.items()]
+        blocks.append(f"<blockquote>{'<br>'.join(lines)}</blockquote>")
+
+    if any(not p.perfect for p in ranked):
+        # Perfect players are listed above but keep their place in the ranking.
         rows = [
             f'<tr><td align="right">{place}</td><td align="left">{_stats_name(p.name)}</td>'
             f'<td align="right"><b>{p.stars}</b></td><td align="right">{p.avg_stars:.1f}</td>'
             f'<td align="right">{p.avg_destruction:.0f}%</td></tr>'
             for place, p in enumerate(ranked, start=1)
+            if not p.perfect
         ]
         blocks.append(_stats_table(t, rows[:STATS_TOP]))
         if rest := rows[STATS_TOP:]:
-            blocks.append(_fold(t("stats_more", n=len(rest)), _stats_table(t, rest)))
+            body = _stats_table(t, rest[:STATS_MAX])
+            if len(rest) > STATS_MAX:
+                body += f"<p>{t('stats_more', n=len(rest) - STATS_MAX)}</p>"
+            blocks.append(_fold(t("stats_more", n=len(rest)), body))
         blocks.append(f"<footer>{t('stats_legend')}</footer>")
+
+    if lines := _uphill_lines(attacks):
+        blocks.append(_fold(t("stats_uphill", n=len(lines)), f"<p>{'<br>'.join(_cap(t, lines))}</p>"))
+    for key, group in (
+        ("stats_great", [a for a in attacks if a.stars == 3 and not a.cleanup]),
+        ("stats_cleanup", [a for a in attacks if a.cleanup]),
+        ("stats_weak", [a for a in attacks if a.stars == 2 and a.destruction < WEAK_DESTRUCTION]),
+        ("stats_awful", [a for a in attacks if a.stars < 2]),
+    ):
+        if group:
+            blocks.append(_fold(t(key, n=len(group)), f"<p>{_attackers(t, group)}</p>"))
 
     lazy = sorted((p for p in players if p.missed), key=lambda p: (-p.missed, p.attacks_allowed))
     missed: dict[tuple[int, int], list[str]] = {}
     for p in lazy:
         missed.setdefault((p.missed, p.attacks_allowed), []).append(_stats_name(p.name))
     if missed:
-        lines = [f"<b>{n}/{allowed}</b>: {', '.join(names)}" for (n, allowed), names in missed.items()]
+        lines = [
+            f"<b>{n}/{allowed}</b>: {', '.join(_cap(t, names))}" for (n, allowed), names in missed.items()
+        ]
         blocks.append(_fold(t("stats_missed_title", n=len(lazy)), f"<p>{'<br>'.join(lines)}</p>"))
     else:
         blocks.append(f"<p>{t('stats_all_attacked')}</p>")

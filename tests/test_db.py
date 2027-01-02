@@ -60,6 +60,46 @@ async def test_sent_events_journal(db):
     assert await db.sent_events(-100, "war:2") == set()
 
 
+@pytest.mark.parametrize("our_side", ["clan", "opponent"])  # in CWL we can be on either side
+async def test_war_attacks(db, our_side):
+    from datetime import timedelta
+
+    from clanwarden.coc.models import War
+    from tests.factories import clan, member, war_json
+
+    def war(days_ago):
+        # CWL positions have gaps: only the order matters.
+        targets = [member(f"#E{i}", f"E{i}", i * 4) for i in range(1, 6)]
+        ours = [
+            member("#P1", "P1", 1, 1, 3, "#E5"),
+            member("#P2", "P2", 7, 1, 3, "#E1"),  # cleans up after P4
+            member("#P3", "P3", 9, 1, 3, "#E1"),  # the base is already taken
+            member("#P4", "P4", 10, 1, 2, "#E1"),
+            member("#P5", "P5", 11, 1, 3, "#GONE"),
+        ]
+        for order, i in enumerate((3, 1, 2, 0, 4), start=1):
+            ours[i]["attacks"][0]["order"] = order
+        sides = {"ours": clan("#OURS", "Our Clan", ours), "theirs": clan("#THEM", "Rivals", targets)}
+        if our_side == "opponent":
+            sides = {"ours": sides["theirs"], "theirs": sides["ours"]}
+        return War.from_api(war_json("warEnded", **sides, end_in=-timedelta(days=days_ago))).oriented("#OURS")
+
+    await db.record_war(war(1))  # no snapshot
+    assert await db.war_attacks("#OURS", limit=10) == []
+    for days_ago in (1, 5):
+        await db.record_war(war(days_ago))
+        await db.save_war_snapshot(war(days_ago))
+    found = await db.war_attacks("#OURS", limit=1)
+    assert [(a.name, a.position, a.target, a.stars, a.cleanup) for a in found] == [
+        ("P4", 4, 1, 2, False),
+        ("P2", 2, 1, 3, True),
+        ("P3", 3, 1, 3, False),
+        ("P1", 1, 5, 3, False),
+    ]
+    assert len(await db.war_attacks("#OURS", limit=10)) == 8
+    assert await db.war_attacks("#OURS", limit=10, cwl_season="2026-01") == []
+
+
 async def test_war_history_and_stats(db):
     from datetime import timedelta
 

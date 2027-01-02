@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+import logging
 
 from aiogram import Router
 from aiogram.exceptions import TelegramBadRequest
@@ -28,6 +29,7 @@ from clanwarden.db import ChatSettings, Database
 from clanwarden.i18n import Translator
 from clanwarden.services.wars import WarService
 
+log = logging.getLogger(__name__)
 router = Router(name="war")
 
 # The group's two clans. Latin spellings exist because Telegram only makes Latin commands tappable.
@@ -199,11 +201,16 @@ async def on_menu(
         await query.answer(t("menu_outdated"), show_alert=True)
         return
 
-    # "message is not modified" when Refresh changes nothing — that's fine.
-    with contextlib.suppress(TelegramBadRequest):
+    try:
         if rich_message := rich(text):
             await message.edit_text(rich_message=rich_message, parse_mode=None, reply_markup=markup)
         else:
             await message.edit_text(text, reply_markup=markup, disable_web_page_preview=True)
+    except TelegramBadRequest as exc:
+        # Refresh that changes nothing is fine; anything else must not look like a dead button.
+        if "message is not modified" not in exc.message:
+            log.error("Telegram rejected the %s menu page: %s", callback_data.action, exc.message)
+            with contextlib.suppress(TelegramBadRequest):
+                await message.edit_text(t("err_telegram"), reply_markup=markup)
     with contextlib.suppress(TelegramBadRequest):
         await query.answer()

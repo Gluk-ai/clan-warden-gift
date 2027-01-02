@@ -195,12 +195,30 @@ class PlayerStats:
         return self.attacks_allowed - self.attacks_used
 
     @property
+    def perfect(self) -> bool:
+        """Every allowed attack was made and every one took three stars."""
+        return self.triples == self.attacks_used == self.attacks_allowed > 0
+
+    @property
     def avg_stars(self) -> float:
         return self.stars / self.attacks_used if self.attacks_used else 0.0
 
     @property
     def avg_destruction(self) -> float:
         return self.destruction / self.attacks_used if self.attacks_used else 0.0
+
+
+@dataclass(frozen=True)
+class WarAttack:
+    """One attack of our clan. Places on the war map are counted from the top."""
+
+    tag: str
+    name: str
+    position: int
+    target: int
+    stars: int
+    destruction: float
+    cleanup: bool  # three stars on a base where clanmates had failed to take them
 
 
 @dataclass(frozen=True)
@@ -593,6 +611,39 @@ class Database:
             (clan_tag, *params, limit, clan_tag),
         ) as cur:
             return [PlayerStats(*row) for row in await cur.fetchall()]
+
+    async def war_attacks(self, clan_tag: str, limit: int, cwl_season: str | None = None) -> list[WarAttack]:
+        """Every attack in the same wars as clan_player_stats.
+
+        Comes from the raw snapshots; a war without one is skipped.
+        """
+        extra, params = self._wars_filter(cwl_season)
+        async with self.conn.execute(
+            f"""
+            SELECT body FROM war_snapshots WHERE clan_tag = ? AND war_key IN (
+                SELECT war_key FROM wars WHERE clan_tag = ? {extra} ORDER BY ended_at DESC LIMIT ?
+            )
+            """,
+            (clan_tag, clan_tag, *params, limit),
+        ) as cur:
+            bodies = [row[0] for row in await cur.fetchall()]
+        found = []
+        for body in bodies:
+            war = War.from_api(json.loads(body)).oriented(clan_tag)
+            # Members are sorted by map position. Their index is used because in CWL
+            # mapPosition counts the whole roster, so it has gaps.
+            targets = {m.tag: place for place, m in enumerate(war.opponent.members, start=1)}
+            attacks = [(a, m, place) for place, m in enumerate(war.clan.members, start=1) for a in m.attacks]
+            best: dict[str, int] = {}  # stars already taken from each base
+            for a, m, place in sorted(attacks, key=lambda item: item[0].order):
+                if a.defender_tag not in targets:
+                    continue
+                cleanup = a.stars == 3 and best.get(a.defender_tag, 3) < 3
+                best[a.defender_tag] = max(best.get(a.defender_tag, 0), a.stars)
+                found.append(
+                    WarAttack(m.tag, m.name, place, targets[a.defender_tag], a.stars, a.destruction, cleanup)
+                )
+        return found
 
     async def player_wars(self, player_tag: str, limit: int) -> list[PlayerWar]:
         async with self.conn.execute(

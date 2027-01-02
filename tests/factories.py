@@ -11,7 +11,7 @@ def api_time(dt: datetime) -> str:
     return dt.strftime("%Y%m%dT%H%M%S.000Z")
 
 
-def member(tag: str, name: str, position: int, attacks: int = 0, stars: int = 2) -> dict:
+def member(tag: str, name: str, position: int, attacks: int = 0, stars: int = 2, target: str = "#Q0") -> dict:
     return {
         "tag": tag,
         "name": name,
@@ -20,7 +20,7 @@ def member(tag: str, name: str, position: int, attacks: int = 0, stars: int = 2)
         "attacks": [
             {
                 "attackerTag": tag,
-                "defenderTag": "#Q0",
+                "defenderTag": target,
                 "stars": stars,
                 "destructionPercentage": 75,
                 "order": i + 1,

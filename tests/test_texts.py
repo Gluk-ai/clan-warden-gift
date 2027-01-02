@@ -3,7 +3,7 @@ from datetime import timedelta
 
 from clanwarden import texts
 from clanwarden.coc.models import War
-from clanwarden.db import Link, PlayerStats, WarRecord
+from clanwarden.db import Link, PlayerStats, WarAttack, WarRecord
 from clanwarden.i18n import CATALOGS, DEFAULT_LANGUAGE, Translator
 from tests.factories import NOW, clan, member, war_json
 
@@ -61,8 +61,10 @@ def test_unknown_language_falls_back_to_ukrainian():
     assert Translator().language == Translator("de").language == DEFAULT_LANGUAGE == "uk"
 
 
-def _stats(*players):
-    return texts.clan_stats(EN, "Our Clan", WarRecord(wars=3, wins=2, losses=1, ties=0), list(players))
+def _stats(*players, attacks=()):
+    return texts.clan_stats(
+        EN, "Our Clan", WarRecord(wars=3, wins=2, losses=1, ties=0), list(players), list(attacks)
+    )
 
 
 def test_clan_stats_groups_missed_attacks_by_how_many_were_allowed():
@@ -95,6 +97,56 @@ def test_clan_stats_without_attacks_has_no_table():
     assert "<table" not in text and "<b>2/2</b>: Ann" in text
 
 
+def test_clan_stats_praises_perfect_players_and_keeps_their_place():
+    text = _stats(
+        PlayerStats("#1", "Ann", 1, 2, 2, 6, 2, 200),
+        PlayerStats("#2", "Bob", 1, 1, 2, 3, 1, 100),  # skipped an attack: not perfect
+        PlayerStats("#3", "Cid", 2, 4, 4, 12, 4, 400),
+    )
+    assert "3⭐: 2</b><br><b>12⭐</b>: Cid<br><b>6⭐</b>: Ann</blockquote>" in text
+    assert text.count("<tr>") == 2 and '<td align="right">3</td><td align="left">Bob</td>' in text
+    only_perfect = _stats(PlayerStats("#1", "Ann", 1, 2, 2, 6, 2, 200))
+    assert "<table" not in only_perfect and "<footer" not in only_perfect
+
+
+def test_clan_stats_folds_uphill_attacks_one_line_per_player():
+    ann = [
+        WarAttack("#1", "Ann", 20, target, stars, 90, False)
+        for target, stars in ((17, 1), (18, 3), (12, 3), (10, 2), (15, 3))  # 18 is only two places up
+    ]
+    text = _stats(attacks=[*ann, WarAttack("#2", "<Bob>", 9, 6, 0, 30, False)])
+    assert "<summary>💪 Attacked 3+ places up: 2</summary>" in text
+    assert "<b>Ann</b>: 20 → 12 (3⭐), 20 → 15 (3⭐), 20 → 10 (2⭐) +1<br>" in text
+    assert "<b>&lt;Bob&gt;</b>: 9 → 6 (0⭐)</p>" in text
+    assert "places up" not in _stats()
+
+
+def test_clan_stats_sorts_attacks_by_quality():
+    def hit(tag, stars, destruction, cleanup=False):
+        return WarAttack(tag, f"P{tag}", 5, 5, stars, destruction, cleanup)
+
+    attacks = [hit("1", 3, 100), hit("2", 3, 100), hit("2", 3, 100), hit("3", 3, 100, True)]
+    attacks += [hit("4", 2, 69), hit("5", 2, 70), hit("6", 1, 88), hit("7", 0, 40)]
+    folds = dict(re.findall(r"<summary>(.*?)</summary><p>(.*?)</p>", _stats(attacks=attacks)))
+    assert folds == {
+        "🔥 Great attacks, 3⭐: 3": "P2 ×2, P1",
+        "🧹 Cleaned up after others: 1": "P3",
+        "📚 Needs practice, 2⭐ below 70%: 1": "P4",
+        "💀 Awful attacks, 0–1⭐: 2": "P6, P7",
+    }
+
+
+def test_clan_stats_fits_telegram_limits():
+    players = [PlayerStats(f"#{i}", f"Player {i:08}", 50, 50, 100, 150, 49, 5000) for i in range(700)]
+    players += [PlayerStats(f"#X{i}", f"Perfect {i:07}", 50, 100, 100, 300, 100, 10000) for i in range(300)]
+    kinds = [(3, 100, False), (3, 100, True), (2, 60, False), (1, 50, False)] * 2
+    attacks = [WarAttack(p.tag, p.name, 50, 10, *kind) for p in players for kind in kinds]
+    text = _stats(*players, attacks=attacks)
+    assert len(re.findall(r"<(?:tr|p|table|details|summary|footer|blockquote)\b", text)) < 500
+    assert len(re.sub(r"<[^>]+>", "", text)) < 32768
+    assert "<p>More players: 590</p>" in text
+
+
 def test_clan_stats_names_cannot_break_the_table():
-    text = _stats(PlayerStats("#1", "a\n\u202eb<i>", 1, 2, 2, 6, 2, 200))
+    text = _stats(PlayerStats("#1", "a\n\u202eb<i>", 1, 2, 2, 5, 1, 190))
     assert ">a b&lt;i&gt;</td>" in text
