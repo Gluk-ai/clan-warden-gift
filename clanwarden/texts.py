@@ -24,6 +24,8 @@ from clanwarden.services.notifications import LOCAL_TZ, ZONES, kyiv_difference
 from clanwarden.services.wars import CwlRound
 
 MISSED_TOP = 10  # who hasn't attacked is a list to act on, so more of it stays visible
+TARGETS_TOP = 15
+NAMES_TOP = 10  # in notifications
 
 STATE_KEYS = {
     WarState.PREPARATION: "state_preparation",
@@ -182,6 +184,44 @@ def war_page(
     return page + f"<p>{t('clan_attacks_left', n=left)}</p>"
 
 
+def targets_page(t: Translator, war: War, now: datetime) -> str:
+    """Which enemy bases are still worth attacking, and how much of them is left to take."""
+    page = f"<p>{'<br>'.join(line for line in (war_title(t, war), timing(t, war, now)) if line)}</p>"
+    if war.state is not WarState.IN_WAR:
+        return page + f"<p>{t('prep_no_attacks' if war.state is WarState.PREPARATION else 'state_ended')}</p>"
+    targets = war.open_targets()
+    if not targets:
+        return page + f"<p>{t('targets_none')}</p>"
+    rows = [
+        [
+            str(target.place),
+            clean_name(target.member.name),
+            str(target.member.townhall),
+            "–" if target.stars is None else f"{target.stars}⭐ {target.destruction:.0f}%",
+        ]
+        for target in targets
+    ]
+    left = sum(war.attacks_left(m) for m in war.clan.members)
+    table = grid(
+        ["№", t("col_opponent"), t("col_townhall"), t("col_taken")],
+        rows,
+        top=TARGETS_TOP,
+        more=t("stats_more", n=len(rows) - TARGETS_TOP),
+    )
+    return (
+        f"{page}<p>{t('targets_title', n=len(rows))}<br>{t('clan_attacks_left', n=left)}</p>{table}"
+        f"<footer>{t('targets_hint')}</footer>"
+    )
+
+
+def _fold_lines(lines: list[str]) -> str:
+    """A long list of names must not push everything else off the screen. Mentions inside still work."""
+    if len(lines) <= NAMES_TOP:
+        return "\n".join(lines)
+    shown, rest = "\n".join(lines[:NAMES_TOP]), "\n".join(lines[NAMES_TOP:])
+    return f"{shown}\n<blockquote expandable>{rest}</blockquote>"
+
+
 def _member_line(
     t: Translator, war: War, member: WarMember, links: dict[str, Link], use_mentions: bool
 ) -> str:
@@ -195,8 +235,7 @@ def missed_list(t: Translator, war: War, links: dict[str, Link], *, use_mentions
     members = war.members_with_attacks_left()
     if not members:
         return t("all_attacked")
-    lines = [t("missed_title")]
-    lines += [_member_line(t, war, m, links, use_mentions) for m in members]
+    lines = [t("missed_title"), _fold_lines([_member_line(t, war, m, links, use_mentions) for m in members])]
     unlinked = sum(1 for m in members if m.tag not in links)
     if use_mentions and unlinked:
         lines.append("\n" + t("missed_unlinked", n=unlinked))
@@ -262,7 +301,10 @@ def notify_reminder(
 def notify_war_end(t: Translator, war: War, now: datetime) -> str:
     text = war_summary(t, war, now)
     if missed := war.members_with_attacks_left():
-        text += t("notify_end_missed", names=", ".join(e(m.name) for m in missed))
+        names = ", ".join(e(m.name) for m in missed)
+        if len(missed) > NAMES_TOP:
+            names = f"<b>{len(missed)}</b>\n<blockquote expandable>{names}</blockquote>"
+        text += t("notify_end_missed", names=names)
     return text
 
 

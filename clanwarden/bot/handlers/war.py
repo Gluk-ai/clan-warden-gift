@@ -28,6 +28,7 @@ from clanwarden.bot.keyboards import (
     MenuCb,
     back_button,
     clan_buttons,
+    help_menu,
     main_menu,
     settings_menu,
     timezone_menu,
@@ -44,7 +45,7 @@ router = Router(name="war")
 
 # The group's two clans. Latin spellings exist because Telegram only makes Latin commands tappable.
 CLAN_ALIASES = {"основа": "main", "osnova": "main", "резерв": "reserve", "rezerv": "reserve"}
-CLAN_ACTIONS = ("war", "missed", "lvk", "lvktab", "stats", "warlog", "checklinks")
+CLAN_ACTIONS = ("war", "targets", "missed", "lvk", "lvktab", "stats", "warlog", "checklinks")
 CWL_WORDS = ("cwl", "lvk", "лвк")
 MAX_WARLOG = 20
 DEFAULT_WARLOG = 5
@@ -102,6 +103,8 @@ async def render(
         kicked = await db.kicked(chat.chat_id) if ours else {}
         if action == "war":
             text = await views.view_war(t, wars, clan_tag, kicked)
+        elif action == "targets":
+            text = await views.view_targets(t, wars, clan_tag)
         elif action == "missed":
             text = await views.view_missed(t, wars, clan_tag, kicked)
         elif action == "lvk":
@@ -130,9 +133,9 @@ async def render(
         text = f"{t(f'clan_{role}')}\n{text}"
     if role and action == "stats":
         return text, clan_buttons(t, action, role, reserve=bool(reserve), period=period)
-    if not reserve:
+    if options or not (role or reserve):
         return text, None
-    return text, None if options else clan_buttons(t, action, role, private_url=private_url)
+    return text, clan_buttons(t, action, role, reserve=bool(reserve), private_url=private_url)
 
 
 async def _private_url(action: str, message: Message) -> str | None:
@@ -208,7 +211,7 @@ async def on_menu(
     if action == "main":
         text, markup = t("menu_prompt"), main_menu(t, group)
     elif action == "help":
-        text, markup = t("help_group"), back_button(t)
+        text, markup = t("help_group"), help_menu(t, group)
     elif action == "rules" and chat_settings:
         text, markup = texts.rules_page(t, chat_settings.rules), back_button(t)
     elif action == "timezone":

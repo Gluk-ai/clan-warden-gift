@@ -64,6 +64,7 @@ STRINGS: dict[str, str] = {
         "⚔️ <b>War</b>\n"
         "/war — current war\n"
         "/missed — who hasn't attacked yet\n"
+        "/targets — which bases are not at 3⭐ yet\n"
         "/rules — clan rules\n"
         "\n"
         "🏆 <b>CWL</b>\n"
@@ -327,4 +328,11 @@ STRINGS: dict[str, str] = {
     "health_links": "🔗 Linked: {linked} of {total}, personal reminders reach: {dm}",
     "health_polled": "🔄 Last successful update: {time} ago",
     "health_not_polled": "🔄 No successful update since the start yet. Wait a few minutes and check again.",
+    "btn_targets": "🎯 Targets",
+    "targets_title": "🎯 <b>Bases still open: {n}</b>",
+    "targets_none": "🎉 Every enemy base is already at 3⭐!",
+    "col_townhall": "TH",
+    "col_taken": "Taken",
+    "targets_hint": "The list is a few minutes behind. Check the war map in the game before attacking.",
+    "cmd_targets": "Which bases are not at 3⭐ yet",
 }

@@ -309,3 +309,41 @@ def test_cwl_page_names_the_league_and_the_round_once():
     page = texts.cwl_round(UK, SimpleNamespace(group=group, round_number=1, war=war), NOW)
     assert "<b>ЛВК</b> · сезон 2027-01 · раунд 1/7" in page
     assert page.count("ЛВК") == page.count("раунд") == 1 and "· 2×2" in page
+
+
+def test_targets_are_the_bases_without_three_stars():
+    def hit(tag, place, *results):
+        attacks = [
+            {"attackerTag": tag, "defenderTag": base, "stars": stars, "destructionPercentage": percent}
+            for base, stars, percent in results
+        ]
+        return {**member(tag, tag, place), "attacks": attacks}
+
+    ours = clan("#OURS", "x", [hit("#P1", 1, ("#E1", 1, 90), ("#E2", 3, 100)), hit("#P2", 2, ("#E1", 2, 55))])
+    bases = [member("#E1", "Half <b>", 4), member("#E2", "Done", 8), member("#E3", "Fresh", 12)]
+    data = war_json(ours=ours, theirs=clan("#THEM", "y", bases))
+    war = War.from_api(data)
+    assert [(x.place, x.stars, x.destruction) for x in war.open_targets()] == [(1, 2, 55), (3, None, 0)]
+    page = texts.targets_page(EN, war, NOW)
+    assert "Half &lt;b&gt;" in page and "2⭐ 55%" in page and "Done" not in page
+    assert "still open: 2" in page and "Attacks left in the clan: <b>1</b>" in page
+
+    done = clan("#OURS", "x", [hit("#P1", 1, *((base, 3, 100) for base in ("#E1", "#E2", "#E3")))])
+    assert "already at 3⭐" in texts.targets_page(EN, War.from_api({**data, "clan": done}), NOW)
+    early = texts.targets_page(EN, War.from_api({**data, "state": "preparation"}), NOW)
+    assert "Half" not in early
+
+
+def test_long_lists_of_names_are_folded():
+    def war(size, state="inWar"):
+        ours = clan("#OURS", "x", [member(f"#P{i}", f"Player{i}.", i) for i in range(1, size + 1)])
+        return War.from_api(war_json(state, ours=ours))
+
+    for render in (
+        lambda w: texts.missed_list(EN, w, {}, use_mentions=True),
+        lambda w: texts.notify_war_end(EN, w, NOW),
+    ):
+        assert "blockquote" not in render(war(10))
+        text = render(war(12))
+        assert all(f"Player{i}." in text for i in range(1, 13))
+        assert "Player12." in text.split("<blockquote expandable>")[1]

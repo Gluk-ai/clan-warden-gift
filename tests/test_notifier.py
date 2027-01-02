@@ -16,7 +16,7 @@ from tests.factories import NOW, clan, member, war_json
 class FakeBot:
     def __init__(self):
         self.sent: list[tuple[int, str, int | None]] = []
-        self.buttons: dict[int, str] = {}
+        self.buttons: dict[int, list[str]] = {}
         self.silent: list[bool] = []
 
     async def me(self):
@@ -26,8 +26,11 @@ class FakeBot:
         self.sent.append((chat_id, text, message_thread_id))
         self.silent.append(kwargs.get("disable_notification"))
         if markup := kwargs.get("reply_markup"):
-            self.buttons[chat_id] = markup.inline_keyboard[0][0].url
+            self.buttons.setdefault(chat_id, []).append(markup.inline_keyboard[0][0].url)
         return SimpleNamespace(message_id=len(self.sent))
+
+    async def send_rich_message(self, chat_id, rich_message, message_thread_id=None, **kwargs):
+        return await self.send_message(chat_id, rich_message.html, message_thread_id, **kwargs)
 
 
 class FakeWars:
@@ -61,14 +64,15 @@ async def test_reminder_is_sent_once_with_mentions_and_dm(db):
     await notifier.tick(now=NOW)
     group_msgs = [m for m in bot.sent if m[0] == -100]
     dm_msgs = [m for m in bot.sent if m[0] == 42]
-    assert len(group_msgs) == 1 and group_msgs[0][2] == 7  # into the right topic
+    assert [m[2] for m in group_msgs] == [7, 7]  # the reminder and the open targets, into the right topic
+    assert "Mallory" in group_msgs[1][1] and bot.silent[:2] == [False, True]  # one sound is enough
     assert "tg://user?id=42" in group_msgs[0][1]
     assert len(dm_msgs) == 1 and "Bob" in dm_msgs[0][1]
-    assert bot.buttons == {-100: "https://t.me/cocwarbot?start=1"}  # only the group is invited
+    assert bot.buttons[-100][0] == "https://t.me/cocwarbot?start=1" and 42 not in bot.buttons
 
     # Another poll (or a bot restart) duplicates nothing.
     await notifier.tick(now=NOW + timedelta(minutes=2))
-    assert len(bot.sent) == 2
+    assert len(bot.sent) == 3
 
 
 async def test_one_api_call_per_clan_for_many_chats(db):

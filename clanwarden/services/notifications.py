@@ -32,6 +32,7 @@ class Event(StrEnum):
     PREPARATION = "prep"  # opponent found, preparation day
     BATTLE_START = "start"  # battle day started
     REMINDER = "remind"  # N hours left and some attacks are unused
+    TARGETS = "targets"  # the last hours: which bases are still open
     WAR_END = "end"  # war results
 
 
@@ -40,6 +41,7 @@ class Event(StrEnum):
 # hour in, it still is.
 BATTLE_START_GRACE = timedelta(hours=2)
 WAR_END_GRACE = timedelta(hours=6)
+TARGETS_HOURS = 3  # by then the clan rules let everyone attack any base
 
 
 def plan_events(
@@ -65,7 +67,12 @@ def plan_events(
 
         if war.end is not None:
             due = reminder_due(now, war.end, remind_hours)
-            want(Event.REMINDER, due and bool(war.members_with_attacks_left()))
+            can_attack = bool(war.members_with_attacks_left())
+            want(Event.REMINDER, due and can_attack)
+            want(
+                Event.TARGETS,
+                reminder_due(now, war.end, TARGETS_HOURS) and can_attack and bool(war.open_targets()),
+            )
 
     elif war.state is WarState.ENDED:
         want(Event.WAR_END, war.end is None or now - war.end <= WAR_END_GRACE)
@@ -140,6 +147,7 @@ def enabled_events(chat: ChatSettings) -> set[Event]:
         Event.PREPARATION: chat.notify_prep,
         Event.BATTLE_START: chat.notify_start,
         Event.REMINDER: chat.notify_remind,
+        Event.TARGETS: chat.notify_remind,
         Event.WAR_END: chat.notify_end,
     }
     return {event for event, on in flags.items() if on}

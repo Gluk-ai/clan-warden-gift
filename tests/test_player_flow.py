@@ -5,7 +5,8 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from clanwarden.app import ADMIN_COMMANDS, PRIVATE_COMMANDS, register_commands
-from clanwarden.bot.keyboards import clan_buttons, main_menu
+from clanwarden.bot.handlers.war import CLAN_ACTIONS
+from clanwarden.bot.keyboards import RELATED, clan_buttons, help_menu, main_menu
 from clanwarden.coc.client import Maintenance
 from clanwarden.coc.models import War
 from clanwarden.i18n import CATALOGS, Translator
@@ -119,8 +120,13 @@ def test_buttons_and_menu_commands_are_valid():
 
     periods = [("m:stats-reserve-1", False), ("m:stats-reserve-10", True)]
     clans = [("m:stats-main-10", False), ("m:stats-reserve-10", True)]  # the period stays
-    assert stats(period="10") == [periods, clans, [("m:main", False)]]
-    assert stats(period="10", reserve=False) == [periods, [("m:main", False)]]
+    assert stats(period="10") == [periods, clans, [("m:warlog-reserve", False), ("m:main", False)]]
+    only_clan = [("m:stats-reserve-10", False), ("m:warlog-reserve", False)]
+    assert stats(period="10", reserve=False) == [periods, only_clan, [("m:main", False)]]
+    # Nothing is lost by making the menu shorter.
+    reachable = actions | {f"m:{other}" for action, other in RELATED.items() if f"m:{action}" in actions}
+    assert len(menu) == 8 and {f"m:{action}" for action in CLAN_ACTIONS} <= reachable
+    assert help_menu(t, True).inline_keyboard[0][0].callback_data == "m:settings"
     for name in {*ADMIN_COMMANDS, *PRIVATE_COMMANDS}:
         assert name.isascii() and all(f"cmd_{name}" in c for c in CATALOGS.values())
 

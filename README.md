@@ -103,6 +103,7 @@ For a long-running setup, wrap it in a systemd service.
 | `/osnova` · `/rezerv` | anywhere | war of the group's main / reserve clan (`CLAN_TAG` / `EXTRA_CLAN_TAG`) |
 | `/warlog` | anywhere | results of past wars; `/warlog 10` |
 | `/war` | anywhere | current war or CWL round: score, attacks, time left |
+| `/targets` | anywhere | enemy bases that are not at 3⭐ yet; posted to the group 3 hours before the end |
 | `/missed` | anywhere | who hasn't used their attacks yet |
 | `/lvk` · `/lvktab` | anywhere | CWL round · group standings |
 | `/stats` | anywhere | player stats of the last war, with a button for the last 10; `/stats 20`, `/stats cwl` (current CWL season), `/stats #TAG` (one player) |
@@ -283,6 +284,7 @@ python -m clanwarden
 | `/osnova` · `/rezerv` | везде | война основного / резервного клана группы (`CLAN_TAG` / `EXTRA_CLAN_TAG`) |
 | `/warlog` | везде | итоги прошлых войн; `/warlog 10` |
 | `/war` | везде | текущая война или раунд ЛВК: счёт, атаки, оставшееся время |
+| `/targets` | везде | базы противника, которые ещё не на 3⭐; за 3 часа до конца бот сам присылает список в группу |
 | `/missed` | везде | кто ещё не провёл атаки |
 | `/lvk` · `/lvktab` | везде | раунд ЛВК · таблица группы |
 | `/stats` | везде | статистика игроков за последнюю войну, кнопкой — за 10; `/stats 20`, `/stats cwl` (текущий сезон ЛВК), `/stats #ТЕГ` (один игрок) |

@@ -49,5 +49,5 @@ def test_war_end_with_grace_period():
 
 def test_already_sent_and_disabled_events_are_skipped():
     war = War.from_api(war_json(end_in=timedelta(hours=1)))
-    assert plan(war, sent={"remind"}) == []
+    assert plan(war, sent={"remind", "targets"}) == []
     assert plan(war, enabled={Event.WAR_END}) == []

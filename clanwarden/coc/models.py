@@ -89,6 +89,14 @@ class WarMember:
 
 
 @dataclass(frozen=True)
+class Target:
+    place: int
+    member: WarMember
+    stars: int | None  # None: nobody has attacked it yet
+    destruction: float
+
+
+@dataclass(frozen=True)
 class WarClan:
     tag: str
     name: str
@@ -189,6 +197,19 @@ class War:
 
     def members_with_attacks_left(self) -> list[WarMember]:
         return [m for m in self.clan.members if self.attacks_left(m) > 0]
+
+    def open_targets(self) -> list[Target]:
+        """Enemy bases nobody has taken three stars from, in the order of the map."""
+        best: dict[str, tuple[int, float]] = {}
+        for attack in (a for m in self.clan.members for a in m.attacks):
+            result = (attack.stars, attack.destruction)
+            best[attack.defender_tag] = max(best.get(attack.defender_tag, result), result)
+        # The index, not map_position: in CWL the latter counts the whole roster, so it has gaps.
+        targets = [
+            Target(place, m, *best.get(m.tag, (None, 0.0)))
+            for place, m in enumerate(self.opponent.members, start=1)
+        ]
+        return [target for target in targets if target.stars != 3]
 
     @property
     def result(self) -> WarResult:
