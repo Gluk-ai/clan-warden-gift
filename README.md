@@ -23,7 +23,7 @@ You run it on your own server with a single command: `docker compose up -d`.
 - **Mentions:** players link their game account to Telegram, so the bot pings exactly the people who still have attacks left.
 - **Personal reminders:** if your account still has an attack, the bot messages you privately.
 - **Clan War League:** the current round with the correct opponent, plus group standings with the +10 stars war-win bonus.
-- **Player stats:** stars, average per attack, destruction and missed attacks for every player over recent wars or a CWL season — plus each player's own war history. The game API has no per-player war history, so stats are collected from the moment the bot is connected.
+- **Player stats:** stars and destruction of each attack, missed attacks for every player over recent wars or a CWL season — plus each player's own war history. The game API has no per-player war history, so stats are collected from the moment the bot is connected.
 - **Many clans, one bot:** a single running bot can serve several groups, each with its own clan and settings.
 - **Forum topics:** the bot can be limited to one topic so it doesn't get in the way of other conversations.
 - **Account verification:** nobody can claim someone else's tag; ownership is proven with the API token from the game settings.
@@ -201,7 +201,7 @@ Self-hosted **Telegram-бот для кланов Clash of Clans** (тг бот 
 - **Упоминания:** игроки привязывают аккаунт игры к Telegram, и бот зовёт именно тех, у кого остались атаки.
 - **Личные напоминания:** если у твоего аккаунта осталась атака, бот напишет в личку.
 - **ЛВК:** текущий раунд с правильным соперником и таблица группы с бонусом +10 звёзд за победу.
-- **Статистика игроков:** звёзды, среднее за атаку, разрушение и пропущенные атаки каждого игрока за последние войны или сезон ЛВК, плюс личная история войн игрока. API игры не отдаёт историю атак по игрокам, поэтому статистика копится с момента подключения бота.
+- **Статистика игроков:** звёзды и разрушение каждой атаки, пропущенные атаки каждого игрока за последние войны или сезон ЛВК, плюс личная история войн игрока. API игры не отдаёт историю атак по игрокам, поэтому статистика копится с момента подключения бота.
 - **Несколько кланов на одном боте:** один запущенный бот обслуживает несколько групп, у каждой свой клан и свои настройки.
 - **Темы (форумы):** бот работает только в выбранной теме и не мешает остальной переписке.
 - **Подтверждение аккаунта:** чужой тег нельзя «занять», владение подтверждается API-токеном из настроек игры.

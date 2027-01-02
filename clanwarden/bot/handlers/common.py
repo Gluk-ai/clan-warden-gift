@@ -10,7 +10,7 @@ from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import JOIN_TRANSITION, ChatMemberUpdatedFilter, Command, CommandStart
 from aiogram.types import CallbackQuery, ChatMemberUpdated, Message
 
-from clanwarden.bot.helpers import group_clans, is_admin, is_group, reply
+from clanwarden.bot.helpers import is_admin, is_group, reply
 from clanwarden.bot.keyboards import LanguageCb, language_menu, main_menu
 from clanwarden.db import ChatSettings, Database
 from clanwarden.i18n import CATALOGS, LANGUAGE_NAMES, Translator
@@ -22,10 +22,9 @@ router = Router(name="common")
 async def cmd_start(
     message: Message, t: Translator, chat_settings: ChatSettings | None, db: Database
 ) -> None:
-    _, reserve = await group_clans(chat_settings, db)
     if is_group(message):
         if chat_settings and chat_settings.clan_tag:
-            markup = main_menu(t, True, bool(reserve))
+            markup = main_menu(t, True)
             await reply(message, t("menu_prompt"), chat_settings, reply_markup=markup)
         else:
             await reply(message, t("group_welcome"), chat_settings)
@@ -33,7 +32,7 @@ async def cmd_start(
     if message.from_user:
         # Telegram only lets a bot message a user first after they pressed /start.
         await db.mark_user_started(message.from_user.id)
-    await message.answer(t("help_private"), reply_markup=main_menu(t, False, bool(reserve)))
+    await message.answer(t("help_private"), reply_markup=main_menu(t, False))
 
 
 @router.message(Command("info"))

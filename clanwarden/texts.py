@@ -225,9 +225,9 @@ def my_accounts(t: Translator, links: list[Link], wars: dict[str, War | None]) -
 
 # --- stats ---
 
-STATS_TOP = 10  # the rest is folded so that the table doesn't flood the chat
+STATS_TOP = 3  # the rest is folded so that the table doesn't flood the chat
 STATS_MAX = 100  # per list: Telegram rejects messages over 500 blocks (table rows count) or 32768 characters
-UPHILL_GAP = 3  # an attack this many places up the map is worth praise
+UPHILL_GAP = 3  # an attack this many places up the map is worth praise if it took two stars
 WEAK_DESTRUCTION = 70  # two stars below this percentage is a weak attack
 # Invisible direction marks: left in a name, they could reorder the whole table row.
 BIDI_MARKS = dict.fromkeys([0x200E, 0x200F, *range(0x202A, 0x202F), *range(0x2066, 0x206A)])
@@ -237,16 +237,48 @@ def _stats_name(name: str) -> str:
     return e(" ".join(name.translate(BIDI_MARKS).split()))
 
 
-def _stats_table(t: Translator, rows: list[str]) -> str:
-    head = (
-        f'<tr><th align="right">№</th><th align="left">{t("stats_col_player")}</th>'
-        '<th align="right">⭐</th><th align="right">⌀</th><th align="right">💥</th></tr>'
-    )
-    return f"<table striped compact>{head}{''.join(rows)}</table>"
-
-
 def _fold(summary: str, body: str) -> str:
     return f"<details><summary>{summary}</summary>{body}</details>"
+
+
+def _stats_table(t: Translator, ranked: list[PlayerStats], attacks: list[WarAttack]) -> str:
+    """Every player with the result of each attack; over several wars, stars are summed up."""
+
+    def result(stars: int, destruction: float, count: int) -> str:
+        if not count:
+            return '<td colspan="2" align="right">–</td>'
+        # Separate cells, so that stars and percentages line up between rows.
+        return f'<td align="right"><b>{stars}</b>⭐</td><td align="right">{destruction / count:.0f}%</td>'
+
+    own: dict[tuple[str, int], list[WarAttack]] = {}
+    for a in attacks:
+        own.setdefault((a.tag, a.number), []).append(a)
+    # Without a snapshot of every war the attacks are not all known: show one column of totals.
+    complete = len(attacks) == sum(p.attacks_used for p in ranked)
+    # Two attacks per war, one in CWL; an attack nobody made still gets its column.
+    per_war = 2 if any(p.attacks_allowed > p.wars for p in ranked) else 1
+    numbers = range(1, per_war + 1) if complete else []
+    heads = [t("stats_col_attack", n=n) for n in numbers] or [t("stats_col_total")]
+    head = "".join(f'<th colspan="2" align="right">{h}</th>' for h in heads)
+    head = f'<tr><th align="right">№</th><th align="left">{t("stats_col_player")}</th>{head}</tr>'
+    rows = []
+    for place, p in enumerate(ranked[:STATS_MAX], start=1):
+        made = [own.get((p.tag, n), []) for n in numbers]
+        cells = [result(sum(a.stars for a in m), sum(a.destruction for a in m), len(m)) for m in made]
+        cells = cells or [result(p.stars, p.destruction, p.attacks_used)]
+        rows.append(
+            f'<tr><td align="right">{place}</td><td align="left">{_stats_name(p.name)}</td>'
+            f"{''.join(cells)}</tr>"
+        )
+    text = f"<table striped compact>{head}{''.join(rows[:STATS_TOP])}</table>"
+    if rest := rows[STATS_TOP:]:
+        body = f"<table striped compact>{head}{''.join(rest)}</table>"
+        if len(ranked) > STATS_MAX:
+            body += f"<p>{t('stats_more', n=len(ranked) - STATS_MAX)}</p>"
+        text += _fold(t("stats_more", n=len(ranked) - STATS_TOP), body)
+    if not numbers or any(p.wars > 1 for p in ranked):
+        text += f"<footer>{t('stats_legend')}</footer>"
+    return text
 
 
 def _cap(t: Translator, items: list[str]) -> list[str]:
@@ -265,7 +297,7 @@ def _uphill_lines(attacks: list[WarAttack]) -> list[str]:
     """One line per player with the three best attacks, the strongest players first."""
     players: dict[str, list[WarAttack]] = {}
     for a in sorted(
-        (a for a in attacks if a.position - a.target >= UPHILL_GAP),
+        (a for a in attacks if a.stars >= 2 and a.position - a.target >= UPHILL_GAP),
         key=lambda a: (a.stars, a.position - a.target),
         reverse=True,
     ):
@@ -296,10 +328,7 @@ def clan_stats(
     # <p> and <table> exist only in Telegram's rich messages: see helpers.rich()
     blocks = [f"<p>{title}<br>{record_line}</p>"]
 
-    # Players without a single attack are only in the missed list below.
-    ranked = sorted(
-        (p for p in players if p.attacks_used), key=lambda p: (p.stars, p.avg_destruction), reverse=True
-    )
+    ranked = sorted(players, key=lambda p: (p.stars, p.avg_destruction), reverse=True)
     flawless = [p for p in ranked if p.perfect]
     perfect: dict[int, list[str]] = {}
     for p in flawless[:STATS_MAX]:
@@ -311,22 +340,7 @@ def clan_stats(
             lines.append(t("stats_more", n=len(flawless) - STATS_MAX))
         blocks.append(f"<blockquote>{'<br>'.join(lines)}</blockquote>")
 
-    if any(not p.perfect for p in ranked):
-        # Perfect players are listed above but keep their place in the ranking.
-        rows = [
-            f'<tr><td align="right">{place}</td><td align="left">{_stats_name(p.name)}</td>'
-            f'<td align="right"><b>{p.stars}</b></td><td align="right">{p.avg_stars:.1f}</td>'
-            f'<td align="right">{p.avg_destruction:.0f}%</td></tr>'
-            for place, p in enumerate(ranked, start=1)
-            if not p.perfect
-        ]
-        blocks.append(_stats_table(t, rows[:STATS_TOP]))
-        if rest := rows[STATS_TOP:]:
-            body = _stats_table(t, rest[:STATS_MAX])
-            if len(rest) > STATS_MAX:
-                body += f"<p>{t('stats_more', n=len(rest) - STATS_MAX)}</p>"
-            blocks.append(_fold(t("stats_more", n=len(rest)), body))
-        blocks.append(f"<footer>{t('stats_legend')}</footer>")
+    blocks.append(_stats_table(t, ranked, attacks))
 
     if lines := _uphill_lines(attacks):
         blocks.append(_fold(t("stats_uphill", n=len(lines)), f"<p>{'<br>'.join(_cap(t, lines))}</p>"))

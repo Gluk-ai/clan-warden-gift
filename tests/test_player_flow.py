@@ -106,8 +106,9 @@ async def test_group_notification_says_which_clan(two_clans, monkeypatch):
 
 def test_buttons_and_menu_commands_are_valid():
     t = Translator("uk")
-    menu = [b for row in main_menu(t, True, two_clans=True).inline_keyboard for b in row]
-    assert {"m:war-main", "m:war-reserve"} <= {b.callback_data for b in menu}
+    menu = [b for row in main_menu(t, True).inline_keyboard for b in row]
+    actions = {b.callback_data for b in menu}
+    assert "m:war" in actions and not any(a.endswith(("-main", "-reserve")) for a in actions)
     row = clan_buttons(t, "missed", "reserve").inline_keyboard[0]
     assert [b.text.startswith("•") for b in row] == [False, True]
     for name in {*GROUP_COMMANDS, *PRIVATE_COMMANDS}:
