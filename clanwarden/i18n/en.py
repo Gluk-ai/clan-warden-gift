@@ -263,12 +263,15 @@ STRINGS: dict[str, str] = {
     "timezone_unknown": "I don't know that city. Send the nearest big city in English, for example <code>/timezone Toronto</code> or <code>/timezone Warsaw</code>.",
     # --- kicked players ---
     "kicked_in_war": "⛔ <b>Kicked before, now in this war:</b> {names}",
+    "kicked_next_round": "⛔ <b>Kicked before, now in the next CWL round:</b> {names}",
     "kick_usage": "⛔ <b>Remember a kicked player</b>\n<code>/kick name reason</code> or <code>/kick #TAG reason</code>\n\nThe reason is optional. If the player comes back and gets into a war, I will mark them ⛔ on preparation day.\nList: /kicked\n\nThere may be buttons below with players who skipped attacks.",
     "kick_choose": "Who exactly?",
     "kick_unknown": "I couldn't find that player. Send a part of the name or the tag: <code>/kick #TAG reason</code>",
     "kick_done": "⛔ Remembered: <b>{name}</b>. If they get into a war, I will mark them on preparation day.\nI don't kick anybody in the game itself, clan leaders do.\nList: /kicked",
+    "kick_no_reason": "No reason saved. Add one: <code>/kick {tag} reason</code>",
     "kicked_title": "⛔ <b>Kicked players: {n}</b>",
-    "kicked_hint": "The ↩️ button removes a player from the list",
+    "kicked_hint": "The ↩️ button removes a player from the list. Find someone: <code>/kicked name</code>",
+    "kicked_not_found": "Nobody like that on the list. The whole list: /kicked",
     "kicked_empty": "⛔ Nobody is on the list. Add a player: /kick",
     "col_reason": "Reason",
 }

@@ -87,8 +87,9 @@ async def render(
             return await views.view_player_stats(t, db, tag), None
 
         clan_tag = await clan_from_arg(" ".join(words) or None, chat=chat, user_id=user_id, db=db, coc=coc)
-        # Marks are for the group that made the list, not for anyone who writes to the bot.
-        kicked = await db.kicked(chat.chat_id) if chat else {}
+        # Marks are for the group that made the list and only in its own clans: playing for others is fine.
+        ours = chat and clan_tag in await group_clans(chat, db)
+        kicked = await db.kicked(chat.chat_id) if ours else {}
         if action == "war":
             text = await views.view_war(t, wars, clan_tag, kicked)
         elif action == "missed":

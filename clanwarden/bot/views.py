@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 
 from clanwarden import texts
 from clanwarden.coc.client import CocApiError, CocClient
-from clanwarden.coc.models import War, parse_time
+from clanwarden.coc.models import War, WarState, parse_time
 from clanwarden.db import Database
 from clanwarden.i18n import Translator
 from clanwarden.services.notifications import LOCAL_TZ
@@ -22,10 +22,26 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
+async def _kicked_next(
+    t: Translator, wars: WarService, clan_tag: str, shown: War, kicked: Collection[str]
+) -> str:
+    """During a CWL battle the next round is already being prepared, and its line-up is different."""
+    if not kicked or not shown.cwl_season or shown.state is not WarState.IN_WAR:
+        return ""
+    _, rounds = await wars.cwl_rounds(clan_tag) or (None, [])
+    return "".join(
+        texts.kicked_block(t, r.war, kicked, "kicked_next_round")
+        for r in rounds
+        if r.war.state is WarState.PREPARATION
+    )
+
+
 async def view_war(t: Translator, wars: WarService, clan_tag: str, kicked: Collection[str] = ()) -> str:
     cwl = await wars.current_cwl(clan_tag)
     if cwl and cwl.war.state.is_active:
-        return texts.cwl_round(t, cwl, _now(), kicked)
+        return texts.cwl_round(t, cwl, _now(), kicked) + await _kicked_next(
+            t, wars, clan_tag, cwl.war, kicked
+        )
     if war := await wars.regular_war(clan_tag):
         return texts.war_page(t, war, _now(), kicked=kicked)
     if cwl:
@@ -38,12 +54,14 @@ async def view_missed(t: Translator, wars: WarService, clan_tag: str, kicked: Co
     if not war:
         return t("not_in_war")
     # No pings for an on-demand command — mentions belong in the scheduled reminder.
-    return texts.missed_report(t, war, _now(), kicked)
+    return texts.missed_report(t, war, _now(), kicked) + await _kicked_next(t, wars, clan_tag, war, kicked)
 
 
 async def view_cwl(t: Translator, wars: WarService, clan_tag: str, kicked: Collection[str] = ()) -> str:
     rnd = await wars.current_cwl(clan_tag)
-    return texts.cwl_round(t, rnd, _now(), kicked) if rnd else t("not_in_cwl")
+    if not rnd:
+        return t("not_in_cwl")
+    return texts.cwl_round(t, rnd, _now(), kicked) + await _kicked_next(t, wars, clan_tag, rnd.war, kicked)
 
 
 async def view_cwl_table(t: Translator, wars: WarService, clan_tag: str) -> str:

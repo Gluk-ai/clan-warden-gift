@@ -103,24 +103,38 @@ async def cmd_kick(
             )
             return
         tag, name = found.popitem()
+    await reply(message, await _remember(t, db, chat_id, tag, name, reason), chat_settings)
+
+
+async def _remember(t: Translator, db: Database, chat_id: int, tag: str, name: str, reason: str = "") -> str:
     await db.add_kicked(chat_id, tag, name, reason.strip()[:MAX_REASON])
-    await reply(message, t("kick_done", name=e(name)), chat_settings)
+    text = t("kick_done", name=e(name))
+    # A button can't carry the reason typed before it, so say how to add one.
+    if not (await db.kicked(chat_id))[tag].reason:
+        text += "\n\n" + t("kick_no_reason", tag=e(tag))
+    return text
 
 
-async def _kicked_page(t: Translator, db: Database, chat_id: int) -> tuple[str, dict]:
-    kicked = list((await db.kicked(chat_id)).values())[:MAX_LIST]
-    if not kicked:
+async def _kicked_page(t: Translator, db: Database, chat_id: int, search: str = "") -> tuple[str, dict]:
+    everyone = (await db.kicked(chat_id)).values()
+    if not everyone:
         return t("kicked_empty"), {}
-    return texts.kicked_list(t, kicked), {"reply_markup": kick_menu("del", [(k.tag, k.name) for k in kicked])}
+    part = _plain(search)
+    kicked = [k for k in everyone if part in _plain(k.name) or part in k.tag.casefold()][:MAX_LIST]
+    if not kicked:
+        return t("kicked_not_found"), {}
+    return texts.kicked_list(t, kicked, len(everyone)), {
+        "reply_markup": kick_menu("del", [(k.tag, k.name) for k in kicked])
+    }
 
 
 @router.message(Command("kicked"))
 async def cmd_kicked(
-    message: Message, t: Translator, chat_settings: ChatSettings | None, db: Database
+    message: Message, command: CommandObject, t: Translator, chat_settings: ChatSettings | None, db: Database
 ) -> None:
     if not await ensure_admin(message, t, chat_settings):
         return
-    text, buttons = await _kicked_page(t, db, message.chat.id)
+    text, buttons = await _kicked_page(t, db, message.chat.id, command.args or "")
     await reply(message, text, chat_settings, **buttons)
 
 
@@ -143,8 +157,7 @@ async def on_kick(
     tag, buttons = callback_data.tag, {}
     if callback_data.action == "add":
         name = (await _known_players(chat_settings, db, coc)).get(tag, tag)
-        await db.add_kicked(message.chat.id, tag, name, "")
-        text = t("kick_done", name=e(name))
+        text = await _remember(t, db, message.chat.id, tag, name)
     else:
         await db.remove_kicked(message.chat.id, tag)
         text, buttons = await _kicked_page(t, db, message.chat.id)

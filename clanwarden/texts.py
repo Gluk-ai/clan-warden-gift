@@ -140,14 +140,18 @@ def _kicked_names(war: War, kicked: Collection[str]) -> str:
     return ", ".join(clean_name(m.name) for m in war.clan.members if m.tag in kicked)
 
 
+def kicked_block(t: Translator, war: War, kicked: Collection[str], key: str = "kicked_in_war") -> str:
+    names = _kicked_names(war, kicked)
+    return f"<blockquote>{t(key, names=names)}</blockquote>" if names else ""
+
+
 def war_page(
     t: Translator, war: War, now: datetime, round_number: int | None = None, kicked: Collection[str] = ()
 ) -> str:
     """The same as war_summary, as a table. Notifications use the plain text: it always gets through."""
     head = [t(STATE_KEYS[war.state]), war_title(t, war, round_number), timing(t, war, now)]
     page = f"<p>{'<br>'.join(line for line in head if line)}</p>"
-    if names := _kicked_names(war, kicked):
-        page += f"<blockquote>{t('kicked_in_war', names=names)}</blockquote>"
+    page += kicked_block(t, war, kicked)
     if war.state not in (WarState.IN_WAR, WarState.ENDED):
         return page
     sides = (war.clan, war.opponent)
@@ -192,8 +196,7 @@ def missed_report(t: Translator, war: War, now: datetime, kicked: Collection[str
     if war.state is WarState.PREPARATION:
         head.insert(1, t("prep_no_attacks"))
     page = f"<p>{'<br>'.join(line for line in head if line)}</p>"
-    if names := _kicked_names(war, kicked):
-        page += f"<blockquote>{t('kicked_in_war', names=names)}</blockquote>"
+    page += kicked_block(t, war, kicked)
     if war.state is WarState.PREPARATION:
         return page
     members = war.members_with_attacks_left()
@@ -532,12 +535,13 @@ def unreliable(attendance: Attendance) -> dict[str, str]:
     }
 
 
-def kicked_list(t: Translator, kicked: list[Kicked]) -> str:
+def kicked_list(t: Translator, kicked: list[Kicked], total: int) -> str:
     rows = [
         [clean_name(k.name), f"{k.added_at[8:10]}.{k.added_at[5:7]}", clean_name(k.reason)] for k in kicked
     ]
     table = grid([t("stats_col_player"), t("col_date"), t("col_reason")], rows, left=0)
-    return f"<p>{t('kicked_title', n=len(kicked))}</p>{table}<footer>{t('kicked_hint')}</footer>"
+    n = str(total) if total == len(kicked) else f"{len(kicked)}/{total}"
+    return f"<p>{t('kicked_title', n=n)}</p>{table}<footer>{t('kicked_hint')}</footer>"
 
 
 # --- settings ---
