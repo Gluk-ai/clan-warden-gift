@@ -25,8 +25,8 @@ from clanwarden.services.wars import WarService
 log = logging.getLogger(__name__)
 
 # Only what players need daily. Everything else works too and is reachable from /menu and /info.
-PRIVATE_COMMANDS = ("menu", "war", "missed", "me", "stats", "notify", "info")
-GROUP_COMMANDS = ("menu", "war", "missed", "me", "stats", "link", "info")
+PRIVATE_COMMANDS = ("menu", "war", "missed", "stats", "notify", "info")
+GROUP_COMMANDS = ("menu", "war", "missed", "stats", "link", "info")
 
 
 def build_dispatcher(db: Database | None, coc: CocClient | None, wars: WarService | None) -> Dispatcher:

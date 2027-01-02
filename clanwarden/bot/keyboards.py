@@ -56,7 +56,6 @@ def main_menu(t: Translator, is_group: bool) -> InlineKeyboardMarkup:
     # One button per topic: clan_buttons() under the answer switch to the reserve clan.
     kb.button(text=t("btn_war"), callback_data=MenuCb(action="war"))
     kb.button(text=t("btn_missed"), callback_data=MenuCb(action="missed"))
-    kb.button(text=t("btn_me"), callback_data=MenuCb(action="me"))
     kb.button(text=t("btn_stats"), callback_data=MenuCb(action="stats"))
     kb.button(text=t("btn_warlog"), callback_data=MenuCb(action="warlog"))
     kb.button(text=t("btn_cwl"), callback_data=MenuCb(action="lvk"))

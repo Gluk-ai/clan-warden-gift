@@ -75,8 +75,6 @@ async def render(
     words = (arg or "").split()
     options: list[str] = []  # everything that isn't the clan: "20", "cwl"
     try:
-        if action == "me":
-            return await views.view_me(t, wars, db, coc, user_id), None
         if action in ("stats", "warlog"):
             # Numbers are checked first: "200" is also a syntactically valid tag.
             options = [w.lower() for w in words if w.isdecimal() or w.lower() in CWL_WORDS]
@@ -132,7 +130,7 @@ async def clan_name(coc: CocClient, chat: ChatSettings) -> str | None:
     return None
 
 
-@router.message(Command("me", *CLAN_ACTIONS, *CLAN_ALIASES, ignore_case=True))
+@router.message(Command(*CLAN_ACTIONS, *CLAN_ALIASES, ignore_case=True))
 async def cmd_war(
     message: Message,
     command: CommandObject,
@@ -195,7 +193,7 @@ async def on_menu(
             return
         text = texts.settings_text(t, chat_settings, await clan_name(coc, chat_settings))
         markup = settings_menu(t, chat_settings)
-    elif action == "me" or action in CLAN_ACTIONS:
+    elif action in CLAN_ACTIONS:
         await query.answer(t("loading"))
         arg = " ".join(filter(None, [{"main": "основа", "reserve": "резерв"}.get(role), period])) or None
         text, markup = await render(

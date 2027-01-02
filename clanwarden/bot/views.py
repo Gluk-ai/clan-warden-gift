@@ -156,16 +156,3 @@ async def view_player_stats(t: Translator, db: Database, player_tag: str) -> str
         return t("stats_player_empty", tag=texts.e(player_tag))
     name = await db.player_name(player_tag) or player_tag
     return texts.player_stats(t, player_tag, name, wars)
-
-
-async def view_me(t: Translator, wars: WarService, db: Database, client: CocClient, user_id: int) -> str:
-    links = await db.user_links(user_id)
-    # Accounts of one player may be in different clans, so each account gets its own clan's war.
-    by_account: dict[str, War | None] = {}
-    for link in links:
-        try:
-            player = await client.get_player(link.player_tag)
-            by_account[link.player_tag] = await wars.war_for_display(player.clan.tag) if player.clan else None
-        except CocApiError:
-            continue
-    return texts.my_accounts(t, links, by_account)

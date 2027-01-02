@@ -190,9 +190,6 @@ class War:
     def members_with_attacks_left(self) -> list[WarMember]:
         return [m for m in self.clan.members if self.attacks_left(m) > 0]
 
-    def find_member(self, tag: str) -> WarMember | None:
-        return next((m for m in self.clan.members if m.tag == tag), None)
-
     @property
     def result(self) -> WarResult:
         """Result for our clan: more stars wins; on equal stars, higher destruction."""

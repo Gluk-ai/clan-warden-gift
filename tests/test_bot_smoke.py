@@ -243,9 +243,6 @@ async def test_link_flow_and_ownership(env):
     assert "verified" in out[0]
     assert (await db.get_link("#2PP")).telegram_id == 3
 
-    out = await feed(msg_update("/me", chat_id=3, user_id=3))
-    assert "Bob" in out[0]
-
 
 async def test_topic_filter(env):
     await env[1].set_chat_language(GROUP_ID, "en")
