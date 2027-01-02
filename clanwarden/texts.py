@@ -225,6 +225,7 @@ def my_accounts(t: Translator, links: list[Link], wars: dict[str, War | None]) -
 
 # --- stats ---
 
+STATS_TOP = 3  # the rest is folded so that the table doesn't flood the chat
 STATS_MAX = 100  # per list: Telegram rejects messages over 500 blocks (table rows count) or 32768 characters
 UPHILL_GAP = 3  # an attack this many places up the map is worth praise if it took two stars
 WEAK_DESTRUCTION = 70  # two stars below this percentage is a weak attack
@@ -236,40 +237,48 @@ def _stats_name(name: str) -> str:
     return e(" ".join(name.translate(BIDI_MARKS).split()))
 
 
+def _fold(summary: str, body: str) -> str:
+    return f"<details><summary>{summary}</summary>{body}</details>"
+
+
 def _stats_table(t: Translator, ranked: list[PlayerStats], attacks: list[WarAttack]) -> str:
     """Every player with the result of each attack; over several wars, stars are summed up."""
 
     def result(stars: int, destruction: float, count: int) -> str:
-        return f"<b>{stars}</b>⭐ {destruction / count:.0f}%" if count else "–"
+        if not count:
+            return '<td colspan="2" align="right">–</td>'
+        # Separate cells, so that stars and percentages line up between rows.
+        return f'<td align="right"><b>{stars}</b>⭐</td><td align="right">{destruction / count:.0f}%</td>'
 
     own: dict[tuple[str, int], list[WarAttack]] = {}
     for a in attacks:
         own.setdefault((a.tag, a.number), []).append(a)
     # Without a snapshot of every war the attacks are not all known: show one column of totals.
     complete = len(attacks) == sum(p.attacks_used for p in ranked)
-    numbers = sorted({number for _, number in own}) if complete else []
+    # Two attacks per war, one in CWL; an attack nobody made still gets its column.
+    per_war = 2 if any(p.attacks_allowed > p.wars for p in ranked) else 1
+    numbers = range(1, per_war + 1) if complete else []
     heads = [t("stats_col_attack", n=n) for n in numbers] or [t("stats_col_total")]
-    head = "".join(f'<th align="right">{h}</th>' for h in heads)
-    rows = [f'<tr><th align="right">№</th><th align="left">{t("stats_col_player")}</th>{head}</tr>']
+    head = "".join(f'<th colspan="2" align="right">{h}</th>' for h in heads)
+    head = f'<tr><th align="right">№</th><th align="left">{t("stats_col_player")}</th>{head}</tr>'
+    rows = []
     for place, p in enumerate(ranked[:STATS_MAX], start=1):
         made = [own.get((p.tag, n), []) for n in numbers]
         cells = [result(sum(a.stars for a in m), sum(a.destruction for a in m), len(m)) for m in made]
         cells = cells or [result(p.stars, p.destruction, p.attacks_used)]
         rows.append(
             f'<tr><td align="right">{place}</td><td align="left">{_stats_name(p.name)}</td>'
-            + "".join(f'<td align="right">{cell}</td>' for cell in cells)
-            + "</tr>"
+            f"{''.join(cells)}</tr>"
         )
-    table = f"<table striped compact>{''.join(rows)}</table>"
-    if len(ranked) > STATS_MAX:
-        table += f"<p>{t('stats_more', n=len(ranked) - STATS_MAX)}</p>"
+    text = f"<table striped compact>{head}{''.join(rows[:STATS_TOP])}</table>"
+    if rest := rows[STATS_TOP:]:
+        body = f"<table striped compact>{head}{''.join(rest)}</table>"
+        if len(ranked) > STATS_MAX:
+            body += f"<p>{t('stats_more', n=len(ranked) - STATS_MAX)}</p>"
+        text += _fold(t("stats_more", n=len(ranked) - STATS_TOP), body)
     if not numbers or any(p.wars > 1 for p in ranked):
-        table += f"<footer>{t('stats_legend')}</footer>"
-    return table
-
-
-def _fold(summary: str, body: str) -> str:
-    return f"<details><summary>{summary}</summary>{body}</details>"
+        text += f"<footer>{t('stats_legend')}</footer>"
+    return text
 
 
 def _cap(t: Translator, items: list[str]) -> list[str]:
@@ -331,7 +340,7 @@ def clan_stats(
             lines.append(t("stats_more", n=len(flawless) - STATS_MAX))
         blocks.append(f"<blockquote>{'<br>'.join(lines)}</blockquote>")
 
-    blocks.append(_fold(t("stats_table", n=len(ranked)), _stats_table(t, ranked, attacks)))
+    blocks.append(_stats_table(t, ranked, attacks))
 
     if lines := _uphill_lines(attacks):
         blocks.append(_fold(t("stats_uphill", n=len(lines)), f"<p>{'<br>'.join(_cap(t, lines))}</p>"))

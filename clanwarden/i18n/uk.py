@@ -205,7 +205,6 @@ STRINGS: dict[str, str] = {
     "stats_title": "📈 <b>{clan}</b> · воєн: {n}",
     "stats_title_cwl": "📈 <b>{clan}</b> · сезон ЛВК {season}",
     "stats_record": "Перемог: <b>{wins}</b> · поразок: {losses} · нічиїх: {ties}",
-    "stats_table": "📊 Усі гравці: {n}",
     "stats_legend": "Сума зірок · середнє руйнування",
     "stats_col_attack": "Атака {n}",
     "stats_col_total": "Усі атаки",

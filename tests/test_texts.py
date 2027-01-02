@@ -75,10 +75,10 @@ def test_clan_stats_groups_missed_attacks_by_how_many_were_allowed():
         PlayerStats("#4", "Dan", 1, 1, 2, 2, 0, 70),
     )
     rows = [re.findall(r"<td[^>]*>(.*?)</td>", row) for row in text.split("<tr>")[2:]]
-    assert rows == [
-        ["1", "Ann", "<b>12</b>⭐ 90%"],
-        ["2", "Bob", "<b>3</b>⭐ 100%"],
-        ["3", "Dan", "<b>2</b>⭐ 70%"],
+    assert [row for row in rows if row] == [
+        ["1", "Ann", "<b>12</b>⭐", "90%"],
+        ["2", "Bob", "<b>3</b>⭐", "100%"],
+        ["3", "Dan", "<b>2</b>⭐", "70%"],
         ["4", "Cid", "–"],
     ]
     assert text.endswith("<b>2/2</b>: Cid<br><b>1/2</b>: Bob, Dan<br><b>1/6</b>: Ann</p></details>")
@@ -102,28 +102,39 @@ def test_clan_stats_table_shows_everyone_and_each_attack():
         )
     ]
     text = _stats(*players, attacks=attacks)
-    assert (
-        "3⭐: 1</b><br><b>6⭐</b>: Ann</blockquote><details><summary>📊 All players: 4</summary><table"
-        in text
-    )
+    assert "3⭐: 1</b><br><b>6⭐</b>: Ann</blockquote><table" in text
+    shown, folded = text.split("<details><summary>More players: 1</summary>")
+    assert shown.count("<tr>") == 4 and ">Dan</td>" in folded  # the header and three players
     rows = [re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", row) for row in text.split("<tr>")[1:]]
+    assert rows.pop(4) == rows[0]  # the folded table repeats the header
     assert rows == [
         ["№", "Player", "Attack 1", "Attack 2"],
-        ["1", "Ann", "<b>3</b>⭐ 100%", "<b>3</b>⭐ 100%"],
-        ["2", "Bob", "<b>0</b>⭐ 40%", "<b>3</b>⭐ 100%"],
-        ["3", "Cid", "<b>2</b>⭐ 80%", "–"],
+        ["1", "Ann", "<b>3</b>⭐", "100%", "<b>3</b>⭐", "100%"],
+        ["2", "Bob", "<b>0</b>⭐", "40%", "<b>3</b>⭐", "100%"],
+        ["3", "Cid", "<b>2</b>⭐", "80%", "–"],
         ["4", "Dan", "–", "–"],
     ]
     assert "<footer>" not in text  # nothing is summed up in a single war
     # One attack is unknown: totals instead of columns with holes.
     partial = _stats(*players, attacks=attacks[1:])
-    assert "Attack 1" not in partial and "<b>6</b>⭐ 100%" in partial and "<footer>" in partial
+    assert "Attack 1" not in partial and "<b>6</b>⭐</td>" in partial and "<footer>" in partial
+
+
+def test_clan_stats_table_keeps_the_column_of_an_attack_nobody_made():
+    idle, cwl = PlayerStats("#1", "Ann", 1, 0, 2, 0, 0, 0), PlayerStats("#1", "Ann", 1, 0, 1, 0, 0, 0)
+    assert "Attack 2" in _stats(idle) and "All attacks" not in _stats(idle)
+    assert "Attack 1" in _stats(cwl) and "Attack 2" not in _stats(cwl)
 
 
 def test_clan_stats_table_sums_stars_over_several_wars():
     attacks = [WarAttack("#1", "Ann", 5, 5, stars, percent, False) for stars, percent in ((3, 100), (1, 50))]
     text = _stats(PlayerStats("#1", "Ann", 2, 2, 2, 4, 1, 150), attacks=attacks)
-    assert "<b>4</b>⭐ 75%</td></tr>" in text and "Attack 2" not in text and "<footer>" in text
+    assert (
+        ">75%</td></tr>" in text
+        and "<b>4</b>⭐</td>" in text
+        and "Attack 2" not in text
+        and "<footer>" in text
+    )
 
 
 def test_clan_stats_folds_uphill_attacks_one_line_per_player():
@@ -168,9 +179,21 @@ def test_clan_stats_fits_telegram_limits():
     kinds = [(3, 100, False), (3, 100, True), (2, 60, False), (1, 50, False)] * 2
     attacks = [WarAttack(p.tag, p.name, 50, 10, *kind) for p in players for kind in kinds]
     text = _stats(*players, attacks=attacks)
+    _assert_fits(text)
+    assert "<p>More players: 900</p>" in text
+
+    players = [PlayerStats(f"#{i}", f"Player {i:08}", 4, 8, 9 + i % 50, 18, 4, 620) for i in range(700)]
+    attacks = [
+        WarAttack(p.tag, p.name, 50, 10, *kind, 1 + i % 2) for p in players for i, kind in enumerate(kinds)
+    ]
+    text = _stats(*players, attacks=attacks)
+    _assert_fits(text)
+    assert "Attack 2" in text
+
+
+def _assert_fits(text):
     assert len(re.findall(r"<(?:tr|p|table|details|summary|footer|blockquote)\b", text)) < 500
     assert len(re.sub(r"<[^>]+>", "", text)) < 32768
-    assert "<p>More players: 900</p>" in text
 
 
 def test_clan_stats_names_cannot_break_the_table():
