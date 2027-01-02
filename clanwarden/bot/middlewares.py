@@ -4,13 +4,41 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 from aiogram import BaseMiddleware
+from aiogram.exceptions import TelegramAPIError
 from aiogram.types import CallbackQuery, Message, TelegramObject, User
 
+from clanwarden.bot.handlers.accounts import _is_tag_message
+from clanwarden.coc.client import CocApiError, CocClient
 from clanwarden.db import ChatSettings, Database
 from clanwarden.i18n import Translator
 
 # Setup commands work in any topic — otherwise the bot could never be moved to another topic.
 SETUP_COMMANDS = ("/settopic", "/unsettopic", "/setclan", "/settings", "/language", "/health")
+
+
+async def _private_group(bot, db: Database, coc: CocClient, user_id: int) -> ChatSettings | None:
+    chats = await db.configured_chats()
+    if len({chat.chat_id for chat in chats}) != 1:
+        return None
+    try:
+        member = await bot.get_chat_member(chats[0].chat_id, user_id)
+        if member.status in ("creator", "administrator", "member") or (
+            member.status == "restricted" and member.is_member
+        ):
+            return chats[0]
+    except TelegramAPIError:
+        pass
+
+    tags = {link.player_tag for link in await db.user_links(user_id)}
+    if tags:
+        for chat in chats:
+            try:
+                clan = await coc.get_clan(chat.clan_tag)
+            except CocApiError:
+                continue
+            if any(player.tag in tags for player in clan.members):
+                return chat
+    return None
 
 
 class ChatContextMiddleware(BaseMiddleware):
@@ -62,6 +90,27 @@ class ChatContextMiddleware(BaseMiddleware):
 
         data["chat_settings"] = chat_settings
         data["t"] = Translator(language)
+        if isinstance(message, Message) and message.chat.type == "private":
+            if not user:
+                return None
+            group = await _private_group(event.bot, db, data["coc"], user.id)
+            data["private_group"] = group
+            if group is None:
+                t = data["t"]
+                if isinstance(event, CallbackQuery):
+                    if not (event.data or "").startswith(("l:", "tz:", "u:")):
+                        await event.answer(t("guest_denied"), show_alert=True)
+                        return None
+                else:
+                    text = message.text or ""
+                    command = (text.split() or [""])[0].split("@")[0]
+                    if command == "/start":
+                        await db.mark_user_started(user.id)
+                    if command not in ("/link", "/unlink", "/language", "/timezone") and not _is_tag_message(
+                        text
+                    ):
+                        await message.answer(t("guest_help"))
+                        return None
         return await handler(event, data)
 
 

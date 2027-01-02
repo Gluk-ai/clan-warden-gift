@@ -20,7 +20,14 @@ from aiogram.types import CallbackQuery, Message
 
 from clanwarden import texts
 from clanwarden.bot.helpers import api_error_key, is_admin, is_group, private_chat_url, reply
-from clanwarden.bot.keyboards import TimezoneCb, UnlinkCb, private_button, timezone_menu, unlink_menu
+from clanwarden.bot.keyboards import (
+    TimezoneCb,
+    UnlinkCb,
+    main_menu,
+    private_button,
+    timezone_menu,
+    unlink_menu,
+)
 from clanwarden.coc.client import CocApiError, CocClient, NotFound
 from clanwarden.coc.tags import normalize_tag
 from clanwarden.db import ChatSettings, Database, Link
@@ -52,6 +59,7 @@ async def cmd_link(
     db: Database,
     coc: CocClient,
     command: CommandObject | None = None,
+    private_group: ChatSettings | None = None,
 ) -> None:
     user = message.from_user
     if not user:
@@ -95,7 +103,10 @@ async def cmd_link(
 
     existing = await db.get_link(tag)
     if existing and existing.telegram_id != user.id and not verified:
-        await reply(message, t("link_taken", name=e(player.name)), chat_settings)
+        text = t("link_taken", name=e(player.name))
+        if chat_settings or private_group:
+            text += "\n" + t("member_tag_hint")
+        await reply(message, text, chat_settings)
         return
     if existing and existing.telegram_id == user.id and existing.verified:
         verified = True  # re-linking shouldn't lose the verification
@@ -118,6 +129,10 @@ async def cmd_link(
     text += t("link_ready" if ready else "link_dm_hint")
     offer = is_group(message) and not ready
     markup = private_button(t, await private_chat_url(message.bot)) if offer else None
+    if not is_group(message) and (
+        private_group or (player.clan and player.clan.tag in await db.tracked_clans())
+    ):
+        markup = main_menu(t, False)
     await reply(message, text, chat_settings, reply_markup=markup)
 
 

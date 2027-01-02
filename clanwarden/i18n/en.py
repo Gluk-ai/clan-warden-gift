@@ -51,6 +51,18 @@ STRINGS: dict[str, str] = {
     "cwl_table_incomplete": "⚠️ Incomplete: wars not loaded: {n}. Places may change, try again later.",
     # --- accounts ---
     # --- help ---
+    "admin_help": (
+        "🔧 <b>Admins</b>\n"
+        "/settings — settings on buttons\n"
+        "/health — why the bot is silent: checks the clan and the game API\n"
+        "/kick — add a player to the blacklist (it explains how)\n"
+        "/kicked — the blacklist\n"
+        "<code>/unlink #TAG</code> — undo somebody's mistaken link\n"
+        "<code>/setrules text</code> — clan rules shown when a war starts\n"
+        "<code>/setclan #TAG</code> — connect a clan\n"
+        "/settopic — post only in this topic, /unsettopic — in the whole group\n"
+        "\n"
+    ),
     "help_group": (
         "❓ <b>How to use the bot</b>\n"
         "\n"
@@ -92,18 +104,12 @@ STRINGS: dict[str, str] = {
         "• it's time to finish attacks (except 22:00–08:00 Kyiv time)\n"
         "• the war ends\n"
         "\n"
-        "🔧 <b>Admins</b>\n"
-        "/settings — settings on buttons\n"
-        "/health — why the bot is silent: checks the clan and the game API\n"
-        "/kick — add a player to the blacklist (it explains how)\n"
-        "/kicked — the blacklist\n"
-        "<code>/unlink #TAG</code> — undo somebody's mistaken link\n"
-        "<code>/setrules text</code> — clan rules shown when a war starts\n"
-        "<code>/setclan #TAG</code> — connect a clan\n"
-        "/settopic — post only in this topic, /unsettopic — in the whole group\n"
-        "\n"
+        "{admin_help}"
         "<i>This material is unofficial and is not endorsed by Supercell. For more information see Supercell's Fan Content Policy: www.supercell.com/fan-content-policy</i>"
     ),
+    "cmd_language": "Language",
+    "guest_denied": "Only group or clan members can open the menu. Send your player tag in private.",
+    "guest_help": "👋 Welcome to Clan Warden! Send the player tag under your name in your game profile, e.g. <code>#2PP</code>. If you’re in either clan, this opens the menu. No token required.\n\n/link · /unlink · /language · /timezone · /info",
     "help_private": (
         "👋 <b>Hi! I'm Clan Warden, I watch your clan's wars.</b>\n"
         "\n"
@@ -183,7 +189,8 @@ STRINGS: dict[str, str] = {
     "link_bad_tag": "That doesn't look like a tag. Open your in-game profile, tap the tag under your name, copy it and send it to me.",
     "player_not_found": "Player <code>{tag}</code> not found.",
     "token_invalid": "❌ That token didn't work. Tokens expire after a few minutes — grab a new one in the game.",
-    "link_taken": "<b>{name}</b> is already linked by someone else.\nIf it's your account, confirm it: send me the tag and the token in private chat, separated by a space.\n<code>#TAG TOKEN</code>\n\n<b>Tag:</b> /checklinks, tap yours to copy it. The Supercell ID tag won't work.\n<b>Token:</b> in the game open Settings → More Settings, scroll down to the API token and copy it. It works for a few minutes.",
+    "member_tag_hint": "Members can also copy their tag from /checklinks.",
+    "link_taken": "<b>{name}</b> is already linked by someone else.\nIf it's your account, confirm it: send me the tag and the token in private chat, separated by a space.\n<code>#TAG TOKEN</code>\n\n<b>Tag:</b> in your player profile under your name. The Supercell ID tag won't work.\n<b>Token:</b> in the game open Settings → More Settings, scroll down to the API token and copy it. It works for a few minutes.",
     "link_limit": "You can link at most {n} accounts.",
     "link_done": "🔗 <b>{name}</b> (TH{th}){clan} {status}.",
     "link_from_clan": " from {clan}",

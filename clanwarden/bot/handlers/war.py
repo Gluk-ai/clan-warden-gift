@@ -191,8 +191,14 @@ async def cmd_menu(message: Message, t: Translator, chat_settings: ChatSettings 
 
 
 @router.message(Command("rules"))
-async def cmd_rules(message: Message, t: Translator, chat_settings: ChatSettings | None) -> None:
-    text = texts.rules_page(t, chat_settings.rules) if chat_settings else t("group_only")
+async def cmd_rules(
+    message: Message,
+    t: Translator,
+    chat_settings: ChatSettings | None,
+    private_group: ChatSettings | None = None,
+) -> None:
+    chat = chat_settings or private_group
+    text = texts.rules_page(t, chat.rules) if chat else t("group_only")
     await reply(message, text, chat_settings)
 
 
@@ -205,6 +211,7 @@ async def on_menu(
     db: Database,
     wars: WarService,
     coc: CocClient,
+    private_group: ChatSettings | None = None,
 ) -> None:
     message = query.message
     if not isinstance(message, Message):
@@ -217,9 +224,9 @@ async def on_menu(
     if action == "main":
         text, markup = t("menu_prompt"), main_menu(t, group)
     elif action == "help":
-        text, markup = t("help_group"), help_menu(t, group)
-    elif action == "rules" and chat_settings:
-        text, markup = texts.rules_page(t, chat_settings.rules), back_button(t)
+        text, markup = t("help_group" if group else "help_member"), help_menu(t, group)
+    elif action == "rules" and (chat := chat_settings or private_group):
+        text, markup = texts.rules_page(t, chat.rules), back_button(t)
     elif action == "timezone":
         zone, now = await db.user_timezone(query.from_user.id) or LOCAL_TZ.key, datetime.now(UTC)
         text, markup = texts.timezone_page(t, zone, now), timezone_menu(t, zone, now)

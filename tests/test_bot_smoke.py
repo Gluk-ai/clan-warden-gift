@@ -231,7 +231,7 @@ async def test_language_switch(env):
     out = await feed(callback_update("l:en", chat_id=PLAYER_ID, user_id=PLAYER_ID))
     assert "English" in out[0]
     out = await feed(msg_update("/info", chat_id=PLAYER_ID, user_id=PLAYER_ID, lang="ru"))
-    assert "How to use the bot" in out[0]
+    assert "player tag" in out[0] and "/settings" not in out[0]
 
     # Group: only admins can switch.
     await feed(callback_update("l:ru", chat_id=GROUP_ID, user_id=PLAYER_ID))
@@ -375,6 +375,8 @@ async def test_group_leads_to_the_private_chat_and_start_knows_the_account(env):
     feed, db, session = env
     await db.set_chat_language(GROUP_ID, "en")
 
+    await db.set_chat_clan(GROUP_ID, "#2PP")
+
     def urls():
         markup = getattr(session.calls[-1], "reply_markup", None)
         return [b.url for row in markup.inline_keyboard for b in row if b.url] if markup else []
@@ -413,7 +415,7 @@ async def test_private_start_marks_user(env):
     assert await db.dm_recipients([PLAYER_ID]) == {PLAYER_ID: "en"}
 
     out = await feed(msg_update("hello", chat_id=PLAYER_ID, user_id=PLAYER_ID))
-    assert "/menu" in out[0]
+    assert "/link" in out[0]
 
 
 async def test_stats_command(env):
