@@ -145,6 +145,8 @@ MIGRATIONS: list[str] = [
     """,
 ]
 
+LEFT = "left"  # the journal's "war" for questions about players who left; the event is the tag
+
 CHAT_TOGGLES = ("notify_prep", "notify_start", "notify_remind", "notify_end", "mention_players")
 
 
@@ -810,9 +812,17 @@ class Database:
         )
         await self.conn.commit()
 
+    async def unmark_sent(self, target_id: int, war_key: str, event: str) -> None:
+        await self.conn.execute(
+            "DELETE FROM sent_events WHERE target_id = ? AND war_key = ? AND event = ?",
+            (target_id, war_key, event),
+        )
+        await self.conn.commit()
+
     async def prune_sent_events(self, days: int = 30) -> None:
         await self.conn.execute(
-            "DELETE FROM sent_events WHERE sent_at < datetime('now', ?)", (f"-{days} days",)
+            "DELETE FROM sent_events WHERE sent_at < datetime('now', ?) AND war_key != ?",
+            (f"-{days} days", LEFT),
         )
         await self.conn.commit()
 

@@ -18,6 +18,7 @@ from clanwarden.config import Settings
 from clanwarden.db import Database
 from clanwarden.i18n import CATALOGS, Translator
 from clanwarden.services.backup import Backup
+from clanwarden.services.leavers import Leavers
 from clanwarden.services.notifier import Notifier
 from clanwarden.services.wars import WarService
 
@@ -94,6 +95,7 @@ async def run(settings: Settings) -> None:
     tasks = [
         asyncio.create_task(notifier.run(), name="notifier"),
         asyncio.create_task(backup.run(), name="backup"),
+        asyncio.create_task(Leavers(bot, db, coc).run(), name="leavers"),
     ]
     try:
         await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())

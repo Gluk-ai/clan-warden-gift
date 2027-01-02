@@ -103,13 +103,11 @@ def mention(telegram_id: int, label: str) -> str:
 
 
 def war_title(t: Translator, war: War, round_number: int | None = None) -> str:
-    if war.is_cwl:
-        kind = t("kind_cwl_round", n=round_number) if round_number else t("kind_cwl")
-    else:
-        kind = t("kind_war")
     size = f"{war.team_size}×{war.team_size}"
+    if not round_number:  # a CWL round page has both in its header
+        size = f"{t('kind_cwl' if war.is_cwl else 'kind_war')}, {size}"
     versus = t("stats_vs", name=f"<b>{e(war.opponent.name)}</b>")
-    return f"<b>{e(war.clan.name)}</b> {versus} · {kind}, {size}"
+    return f"<b>{e(war.clan.name)}</b> {versus} · {size}"
 
 
 def _score(t: Translator, war: War) -> str:
@@ -270,8 +268,13 @@ def dm_reminder(t: Translator, war: War, now: datetime, member: WarMember) -> st
 # --- Clan War League ---
 
 
+def _month(season: str) -> str:
+    """The API names a season 2027-01 or 2027-01-01; a day says nothing."""
+    return e(season[:7])
+
+
 def cwl_round(t: Translator, rnd: CwlRound, now: datetime, kicked: Collection[str] = ()) -> str:
-    header = t("cwl_header", season=e(rnd.group.season), n=rnd.round_number, total=len(rnd.group.rounds))
+    header = t("cwl_header", season=_month(rnd.group.season), n=rnd.round_number, total=len(rnd.group.rounds))
     return f"<p>{header}</p>{war_page(t, rnd.war, now, rnd.round_number, kicked)}"
 
 
@@ -287,7 +290,7 @@ def cwl_table(t: Translator, group: CwlGroup, standings: list[CwlStanding], our_
             [medals.get(place, str(place)), name, f"<b>{row.stars}</b>", f"{row.destruction:.0f}%", wins]
         )
     table = grid(["№", t("col_clan"), "⭐", "💥", "🏆"], rows)
-    title = t("cwl_table_title", season=e(group.season))
+    title = t("cwl_table_title", season=_month(group.season))
     return f"<p>{title}</p>{table}<footer>{t('cwl_table_note')}</footer>"
 
 
@@ -433,7 +436,7 @@ def _uphill_lines(attacks: list[WarAttack]) -> list[str]:
     return lines
 
 
-def _missed_level(wars: list[tuple[int, int] | None]) -> int:
+def missed_level(wars: list[tuple[int, int] | None]) -> int:
     """How bad it is, 0..5, after these (allowed, missed) wars; None means the player wasn't there."""
     level, worst = 0, len(MISSED_MARKS)
     for war in wars:
@@ -455,7 +458,7 @@ def _missed_table(t: Translator, attendance: Attendance, kicked: Collection[str]
     found = []
     for tag, name in names.items():
         wars = [members[tag][1:] if tag in members else None for _, members in attendance]
-        if level := _missed_level(wars):
+        if level := missed_level(wars):
             shown = clean_name(name) + (" ⛔" if tag in kicked else "")
             found.append((level, sum(war[1] for war in wars if war), shown, wars))
     if not found:
@@ -487,7 +490,7 @@ def clan_stats(
     season: str | None = None,
 ) -> str:
     title = (
-        t("stats_title_cwl", clan=e(clan_name), season=e(season))
+        t("stats_title_cwl", clan=e(clan_name), season=_month(season))
         if season
         else t("stats_title", clan=e(clan_name), n=record.wars)
     )
@@ -558,8 +561,17 @@ def unreliable(attendance: Attendance) -> dict[str, str]:
     return {
         tag: name
         for tag, name in names.items()
-        if _missed_level([members[tag][1:] if tag in members else None for _, members in attendance])
+        if missed_level([members[tag][1:] if tag in members else None for _, members in attendance])
     }
+
+
+def left_reason(t: Translator, missed: int, weak: int) -> str:
+    parts = [("left_missed", missed), ("left_weak", weak)]
+    return ", ".join(t(key, n=n) for key, n in parts if n)
+
+
+def left_question(t: Translator, name: str, missed: int, weak: int) -> str:
+    return t("left_question", name=clean_name(name), reason=left_reason(t, missed, weak))
 
 
 def kicked_list(t: Translator, kicked: list[Kicked], total: int) -> str:

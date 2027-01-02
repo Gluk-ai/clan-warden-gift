@@ -18,7 +18,6 @@ STRINGS: dict[str, str] = {
     # --- war summary ---
     "kind_war": "War",
     "kind_cwl": "CWL",
-    "kind_cwl_round": "CWL, round {n}",
     "until_start": "⏳ Battle day starts in: <b>{time}</b>",
     "until_end": "⏳ War ends in: <b>{time}</b>",
     "war_stars": "⭐ Stars",
@@ -46,7 +45,7 @@ STRINGS: dict[str, str] = {
     "dm_remind_many": "⏰ <b>{name}</b>, you still have {n} attacks!",
     "dm_remind_body": "{title}\nWar ends in: <b>{time}</b>\n\n<i>Turn off personal reminders: /notify</i>",
     # --- CWL ---
-    "cwl_header": "🏆 <b>Clan War League</b> · season {season} · round {n}/{total}",
+    "cwl_header": "🏆 <b>CWL</b> · season {season} · round {n}/{total}",
     "cwl_table_title": "📊 <b>CWL standings</b> · season {season}",
     "cwl_table_note": "<i>Stars include +10 for each war win. Destruction is the total over all wars.</i>",
     # --- accounts ---
@@ -162,7 +161,7 @@ STRINGS: dict[str, str] = {
     # --- views ---
     "not_in_war_long": "😴 The clan isn't in a war right now. As soon as matchmaking or preparation starts, it'll show up here.",
     "not_in_war": "😴 The clan isn't in a war right now.",
-    "not_in_cwl": "🏆 The clan isn't in the Clan War League right now.",
+    "not_in_cwl": "🏆 The clan isn't in CWL right now.",
     "menu_outdated": "This menu is outdated, send /menu",
     "loading": "Loading…",
     "settings_admins_only": "Only group admins can change settings",
@@ -268,7 +267,7 @@ STRINGS: dict[str, str] = {
     # --- kicked players ---
     "kicked_in_war": "⛔ <b>Kicked before, now in this war:</b> {names}",
     "kicked_next_round": "⛔ <b>Kicked before, now in the next CWL round:</b> {names}",
-    "kick_usage": "⛔ <b>Remember a kicked player</b>\n<code>/kick name reason</code> or <code>/kick #TAG reason</code>\n\nThe reason is optional. If the player comes back and gets into a war, I will mark them ⛔ on preparation day.\nList: /kicked\n\nThere may be buttons below with players who skipped attacks.",
+    "kick_usage": "⛔ <b>Remember a kicked player</b>\n<code>/kick name reason</code> or <code>/kick #TAG reason</code>\n\nThe list is only for those who attack badly or skip attacks. I will ask about them myself when they leave the clan.\n\nThe reason is optional. If the player comes back and gets into a war, I will mark them ⛔ on preparation day.\nList: /kicked\n\nThere may be buttons below with players who skipped attacks.",
     "kick_choose": "Who exactly?",
     "kick_unknown": "I couldn't find that player. Send a part of the name or the tag: <code>/kick #TAG reason</code>",
     "kick_done": "⛔ Remembered: <b>{name}</b>. If they get into a war, I will mark them on preparation day.\nI don't kick anybody in the game itself, clan leaders do.\nList: /kicked",
@@ -277,5 +276,12 @@ STRINGS: dict[str, str] = {
     "kicked_hint": "The ↩️ button removes a player from the list. Find someone: <code>/kicked name</code>",
     "kicked_not_found": "Nobody like that on the list. The whole list: /kicked",
     "kicked_empty": "⛔ Nobody is on the list. Add a player: /kick",
+    "left_question": "🚪 <b>{name}</b> is no longer in the clan.\nLast wars: {reason}.\n\nPut them on the blacklist? If they come back and get into a war, I will mark them ⛔. Admins decide.",
+    "left_missed": "missed attacks: {n}",
+    "left_weak": "0–1⭐ attacks: {n}",
+    "left_added": "⛔ Blacklisted: <b>{name}</b>\nReason: {reason}\nList: /kicked",
+    "left_skipped": "👌 <b>{name}</b> stays off the blacklist.",
+    "btn_left_add": "⛔ Add",
+    "btn_left_skip": "No",
     "col_reason": "Reason",
 }

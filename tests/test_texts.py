@@ -1,5 +1,6 @@
 import re
 from datetime import timedelta
+from types import SimpleNamespace
 
 import pytest
 
@@ -9,7 +10,7 @@ from clanwarden.db import Link, PlayerStats, WarAttack, WarRecord
 from clanwarden.i18n import CATALOGS, DEFAULT_LANGUAGE, Translator
 from tests.factories import NOW, clan, member, war_json
 
-EN, RU = Translator("en"), Translator("ru")
+EN, RU, UK = Translator("en"), Translator("ru"), Translator("uk")
 
 
 def test_names_are_html_escaped():
@@ -280,7 +281,7 @@ def _assert_fits(text):
     ],
 )
 def test_missed_level(wars, level):
-    assert texts._missed_level(wars) == level
+    assert texts.missed_level(wars) == level
 
 
 def test_clan_stats_missed_table():
@@ -311,3 +312,11 @@ def test_clan_stats_names_cannot_break_the_table():
 def test_the_last_war_is_dated_by_the_clans_clock():
     record = WarRecord(1, 1, 0, 0, "Rivals", "2027-01-01T23:00:00+00:00")
     assert "vs <b>Rivals</b> · 02.01" in texts.clan_stats(EN, "Our Clan", record, [], [], [], {})
+
+
+def test_cwl_page_names_the_league_and_the_round_once():
+    war = War.from_api(war_json(attacks_per_member=1))
+    group = SimpleNamespace(season="2027-01-01", rounds=[()] * 7)
+    page = texts.cwl_round(UK, SimpleNamespace(group=group, round_number=1, war=war), NOW)
+    assert "<b>ЛВК</b> · сезон 2027-01 · раунд 1/7" in page
+    assert page.count("ЛВК") == page.count("раунд") == 1 and "· 2×2" in page

@@ -27,6 +27,15 @@ class KickCb(CallbackData, prefix="k"):
     tag: str
 
 
+class LeftCb(CallbackData, prefix="kl"):
+    """The answer about a player who left; the numbers become the reason."""
+
+    add: bool
+    tag: str
+    missed: int
+    weak: int
+
+
 class LanguageCb(CallbackData, prefix="l"):
     code: str
 
@@ -126,6 +135,13 @@ def unlink_menu(t: Translator, tags_with_names: list[tuple[str, str]]) -> Inline
     for tag, name in tags_with_names:
         kb.button(text=t("btn_unlink", name=name, tag=tag), callback_data=UnlinkCb(tag=tag))
     kb.adjust(1)
+    return kb.as_markup()
+
+
+def left_menu(t: Translator, tag: str, missed: int, weak: int) -> InlineKeyboardMarkup:
+    kb = InlineKeyboardBuilder()
+    for add, label in ((True, "btn_left_add"), (False, "btn_left_skip")):
+        kb.button(text=t(label), callback_data=LeftCb(add=add, tag=tag, missed=missed, weak=weak))
     return kb.as_markup()
 
 
