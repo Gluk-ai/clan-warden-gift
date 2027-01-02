@@ -5,22 +5,26 @@ from types import SimpleNamespace
 
 import pytest
 
+from clanwarden.coc.client import AccessDenied
 from clanwarden.coc.models import War
 from clanwarden.db import Database
 from clanwarden.services.notifier import Notifier
-from tests.factories import NOW, war_json
+from clanwarden.services.wars import WarService
+from tests.factories import NOW, clan, member, war_json
 
 
 class FakeBot:
     def __init__(self):
         self.sent: list[tuple[int, str, int | None]] = []
         self.buttons: dict[int, str] = {}
+        self.silent: list[bool] = []
 
     async def me(self):
         return SimpleNamespace(username="cocwarbot")
 
     async def send_message(self, chat_id, text, message_thread_id=None, **kwargs):
         self.sent.append((chat_id, text, message_thread_id))
+        self.silent.append(kwargs.get("disable_notification"))
         if markup := kwargs.get("reply_markup"):
             self.buttons[chat_id] = markup.inline_keyboard[0][0].url
         return SimpleNamespace(message_id=len(self.sent))
@@ -101,3 +105,85 @@ async def test_personal_reminder_follows_the_players_time_zone(db):
     assert 42 not in await reminded(2027, 1, 1, 0, 50)  # 19:50 in Toronto
     assert await reminded(2027, 1, 1, 1, 5) == [42]  # 20:05 in Toronto, the group is asleep
     assert await reminded(2027, 1, 1, 6, 15) == [-100]  # 08:15 in Kyiv: the group only
+
+
+class OpponentsClient:
+    """Only the opponent's side still knows the war."""
+
+    def __init__(self, answer):
+        self.answer = answer
+
+    async def get_current_war(self, tag):
+        assert tag == "#THEM"
+        if isinstance(self.answer, Exception):
+            raise self.answer
+        return War.from_api(self.answer)
+
+
+def _from_their_side(data):
+    return {**data, "clan": data["opponent"], "opponent": data["clan"]}
+
+
+async def _war_ends_while_the_bot_is_down(db, answer, back_after):
+    """Bob (#P2) still had two attacks on the last poll; then our clan is already in the next war."""
+    await db.set_chat_clan(-100, "#OURS")
+    wars = WarService(OpponentsClient(answer))
+    bot, polled = FakeBot(), [War.from_api(war_json(end_in=timedelta(hours=1)))]
+
+    async def active_wars(clan_tag):
+        return polled
+
+    wars.active_wars = active_wars
+    await Notifier(bot, db, wars, interval=60).tick(now=NOW)
+    bot.sent.clear(), bot.silent.clear()
+    polled[:] = [War.from_api(war_json("preparation", end_in=timedelta(hours=60)))]
+    await db.mark_sent(-100, polled[0].key, "prep")
+    for minutes in (0, 2):  # the second poll repeats nothing
+        await Notifier(bot, db, wars, interval=60).tick(now=NOW + back_after + timedelta(minutes=minutes))
+    return bot
+
+
+async def test_missed_end_is_taken_from_the_opponents_side(db):
+    ours = clan("#OURS", "Our Clan", [member("#P1", "Alice", 1, 2), member("#P2", "Bob", 2, 2)], stars=5)
+    final = _from_their_side(war_json("warEnded", ours=ours, end_in=timedelta(hours=1)))
+    bot = await _war_ends_while_the_bot_is_down(db, final, timedelta(hours=2))
+    assert len(bot.sent) == 1 and "#P2" not in bot.sent[0][1] and bot.silent == [False]
+    (war,) = await db.attendance("#OURS", 5)
+    assert war.members == {"#P1": ("Alice", 2, 0), "#P2": ("Bob", 2, 0)}  # Bob did attack later
+    assert (await db.war_record("#OURS", 5)).wins == 1
+
+
+@pytest.mark.parametrize("answer", ["next war", "private log"])
+async def test_unknown_result_blames_nobody(db, answer):
+    known = {
+        "next war": _from_their_side(war_json("preparation", end_in=timedelta(hours=50))),
+        "private log": AccessDenied(403),
+    }[answer]
+    bot = await _war_ends_while_the_bot_is_down(db, known, timedelta(hours=11))  # 01:00 in Kyiv
+    assert len(bot.sent) == 1 and bot.silent == [True]
+    assert "невідомий" in bot.sent[0][1]
+    assert await db.attendance("#OURS", 5) == []
+    # The result turns up later, as the message promised: it is added without another message.
+    wars = WarService(OpponentsClient(_from_their_side(war_json("warEnded", end_in=timedelta(hours=1)))))
+
+    async def no_wars(clan_tag):
+        return []
+
+    wars.active_wars = no_wars
+    await Notifier(bot, db, wars, interval=60).tick(now=NOW + timedelta(hours=12))
+    assert len(bot.sent) == 1 and len(await db.attendance("#OURS", 5)) == 1
+
+
+async def test_missed_end_of_a_cwl_war_keeps_its_season(db):
+    data = war_json("warEnded", attacks_per_member=None)
+
+    class Client:
+        async def get_cwl_war(self, tag):
+            return War.from_api(_from_their_side(data), is_cwl=True, war_tag=tag)
+
+    await db.save_war_snapshot(War.from_api({**data, "state": "inWar"}, is_cwl=True, war_tag="#W1"))
+    (war,) = await db.unfinished_wars("#OURS")
+    final = await WarService(Client()).final_result(war)
+    assert (final.key, final.clan.tag, final.cwl_season) == ("cwl:#W1", "#OURS", "2026-01")
+    await db.save_war_snapshot(final)
+    assert await db.unfinished_wars("#OURS") == []

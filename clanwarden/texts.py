@@ -12,6 +12,7 @@ from __future__ import annotations
 import math
 from collections import Counter
 from collections.abc import Collection, Mapping
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from html import escape
 from zoneinfo import ZoneInfo
@@ -263,6 +264,10 @@ def notify_war_end(t: Translator, war: War, now: datetime) -> str:
     if missed := war.members_with_attacks_left():
         text += t("notify_end_missed", names=", ".join(e(m.name) for m in missed))
     return text
+
+
+def war_lost(t: Translator, war: War) -> str:
+    return t("war_lost", title=war_title(t, war))
 
 
 def dm_reminder(t: Translator, war: War, now: datetime, member: WarMember) -> str:
@@ -586,6 +591,11 @@ def left_question(t: Translator, name: str, missed: int, weak: int) -> str:
     return t("left_question", name=clean_name(name), reason=left_reason(t, missed, weak))
 
 
+def kicked_is_back(t: Translator, k: Kicked) -> str:
+    reason = t("kicked_reason", reason=clean_name(k.reason)) if k.reason else ""
+    return t("kicked_is_back", name=clean_name(k.name), date=_local_date(k.added_at), reason=reason)
+
+
 def kicked_list(t: Translator, kicked: list[Kicked], total: int) -> str:
     rows = [[clean_name(k.name), _local_date(k.added_at), clean_name(k.reason)] for k in kicked]
     table = grid([t("stats_col_player"), t("col_date"), t("col_reason")], rows, left=0)
@@ -598,6 +608,39 @@ def kicked_list(t: Translator, kicked: list[Kicked], total: int) -> str:
 
 def _flag(value: bool) -> str:
     return "✅" if value else "❌"
+
+
+@dataclass(frozen=True)
+class ClanHealth:
+    name: str
+    last_ok: datetime | None
+    error: str | None = None  # i18n key
+    war_log_public: bool = True
+    members: int = 0
+    linked: int = 0
+    reachable: int = 0
+
+
+POLL_IS_LATE = timedelta(minutes=15)
+
+
+def health_page(t: Translator, clans: list[ClanHealth], now: datetime) -> str:
+    """What an admin needs to see why the bot is silent."""
+    parts = [t("health_title")]
+    for clan in clans:
+        lines = [f"🏰 <b>{e(clan.name)}</b>"]
+        if clan.error:
+            lines.append(f"❌ {t(clan.error)}")
+        else:
+            lines.append(t("health_log_open") if clan.war_log_public else f"❌ {t('err_private_log')}")
+            lines.append(t("health_links", linked=clan.linked, total=clan.members, dm=clan.reachable))
+        if clan.last_ok:
+            late = "⚠️ " if now - clan.last_ok > POLL_IS_LATE else ""
+            lines.append(late + t("health_polled", time=fmt_duration(t, now - clan.last_ok)))
+        else:
+            lines.append(t("health_not_polled"))
+        parts.append("\n".join(lines))
+    return "\n\n".join(parts)
 
 
 def settings_text(t: Translator, chat: ChatSettings, clan_name: str | None) -> str:

@@ -10,7 +10,7 @@ from clanwarden.db import ChatSettings, Database
 from clanwarden.i18n import Translator
 
 # Setup commands work in any topic — otherwise the bot could never be moved to another topic.
-SETUP_COMMANDS = ("/settopic", "/unsettopic", "/setclan", "/settings", "/language")
+SETUP_COMMANDS = ("/settopic", "/unsettopic", "/setclan", "/settings", "/language", "/health")
 
 
 class ChatContextMiddleware(BaseMiddleware):

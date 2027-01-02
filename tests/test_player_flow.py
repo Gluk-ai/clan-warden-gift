@@ -1,14 +1,16 @@
 """What an ordinary player does: link by sending a tag, reminders, two clans on buttons."""
 
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
 from clanwarden.app import ADMIN_COMMANDS, PRIVATE_COMMANDS, register_commands
 from clanwarden.bot.keyboards import clan_buttons, main_menu
+from clanwarden.coc.client import Maintenance
 from clanwarden.coc.models import War
 from clanwarden.i18n import CATALOGS, Translator
 from clanwarden.services.notifier import Notifier
+from tests import test_bot_smoke
 from tests.factories import NOW, clan, member, war_json
 from tests.test_bot_smoke import ADMIN_ID, GROUP_ID, PLAYER_ID, callback_update, env, msg_update  # noqa: F401
 
@@ -88,7 +90,7 @@ async def test_group_notification_says_which_clan(two_clans, monkeypatch):
     _, db = two_clans
     sent = []
 
-    async def fake_send(bot, chat_id, text, thread_id=None, reply_markup=None):
+    async def fake_send(bot, chat_id, text, thread_id=None, **kwargs):
         sent.append(text)
         return 1
 
@@ -197,3 +199,30 @@ def test_help_describes_every_listed_command():
     for language, catalog in CATALOGS.items():
         for name in {*ADMIN_COMMANDS, *PRIVATE_COMMANDS} - {"info"}:
             assert f"/{name}" in catalog["help_group"], (language, name)
+
+
+async def test_health_tells_why_the_bot_is_silent(two_clans, monkeypatch):
+    feed, db = two_clans
+    services = test_bot_smoke._dispatcher().workflow_data
+    get_clan = services["coc"].get_clan
+
+    async def one_clan_down(tag):
+        if tag == RESERVE:
+            raise Maintenance(503)
+        return await get_clan(tag)
+
+    monkeypatch.setattr(services["coc"], "get_clan", one_clan_down)
+    services["wars"].last_ok[MAIN] = datetime.now(UTC) - timedelta(minutes=40)
+    await db.save_link("#P1", PLAYER_ID, "Alice", False)
+    await db.mark_user_started(PLAYER_ID)
+
+    command = msg_update("/health", chat_id=GROUP_ID, user_id=PLAYER_ID)
+    assert "Linked" not in (await feed(command))[0]  # admins only
+    for update in (
+        msg_update("/health", chat_id=GROUP_ID, user_id=ADMIN_ID),
+        callback_update("s:health", chat_id=GROUP_ID, user_id=ADMIN_ID),
+    ):
+        out = (await feed(update))[0]
+        assert "war log is public" in out and "Linked: 1 of 2, personal reminders reach: 1" in out
+        assert "⚠️ 🔄 Last successful update: 40m ago" in out
+        assert "maintenance" in out.lower() and "No successful update since" in out

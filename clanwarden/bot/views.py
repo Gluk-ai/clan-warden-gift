@@ -10,6 +10,7 @@ from collections.abc import Collection
 from datetime import UTC, datetime
 
 from clanwarden import texts
+from clanwarden.bot.helpers import api_error_key
 from clanwarden.coc.client import CocApiError, CocClient
 from clanwarden.coc.models import War, WarState, parse_time
 from clanwarden.db import Database
@@ -156,6 +157,28 @@ async def view_player_stats(t: Translator, db: Database, player_tag: str) -> str
         return t("stats_player_empty", tag=texts.e(player_tag))
     name = await db.player_name(player_tag) or player_tag
     return texts.player_stats(t, player_tag, name, wars)
+
+
+async def view_health(
+    t: Translator, db: Database, coc: CocClient, wars: WarService, clans: list[str], now: datetime
+) -> str:
+    found = []
+    for clan_tag in clans:
+        last_ok = wars.last_ok.get(clan_tag)
+        try:
+            clan = await coc.get_clan(clan_tag)
+        except CocApiError as exc:
+            found.append(texts.ClanHealth(clan_tag, last_ok, error=api_error_key(exc)))
+            continue
+        links = await db.links_for_tags([m.tag for m in clan.members])
+        recipients = await db.dm_recipients(list({link.telegram_id for link in links.values()}))
+        reachable = sum(link.telegram_id in recipients for link in links.values())
+        found.append(
+            texts.ClanHealth(
+                clan.name, last_ok, None, clan.war_log_public, len(clan.members), len(links), reachable
+            )
+        )
+    return texts.health_page(t, found, now)
 
 
 async def view_links(t: Translator, db: Database, coc: CocClient, clan_tag: str) -> str:

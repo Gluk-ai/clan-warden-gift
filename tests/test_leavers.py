@@ -8,6 +8,7 @@ from aiogram.exceptions import TelegramForbiddenError
 from clanwarden.bot.keyboards import LeftCb
 from clanwarden.coc.client import CocApiError
 from clanwarden.coc.models import War
+from clanwarden.db import AWAY
 from clanwarden.services.leavers import Leavers
 from tests.factories import NOW, clan, member, war_json
 from tests.test_bot_smoke import ADMIN_ID, GROUP_ID, PLAYER_ID, callback_update, env  # noqa: F401
@@ -147,3 +148,33 @@ async def test_a_group_without_the_bot_is_forgotten(two_clans, monkeypatch):  # 
     await leavers.tick(NOW)
     await leavers.tick(NOW + HOUR)
     assert await db.get_chat(GROUP_ID) is None
+
+
+async def test_a_blacklisted_player_is_back(two_clans):  # noqa: F811
+    _, db = two_clans
+    bot, coc = FakeBot(), FakeCoc({MAIN: ["#2PY", "#2PC"], RESERVE: ["#2PL"]})
+    leavers = Leavers(bot, db, coc)
+    await db.add_kicked(GROUP_ID, "#2PC", "Ann <b>", "rude")  # listed before the kick in the game
+    await leavers.tick(NOW)
+    assert bot.sent == []
+    coc.members[MAIN] = ["#2PY"]
+    await leavers.tick(NOW + HOUR)
+    coc.members[RESERVE] = ["#2PL", "#2PC"]  # only moved to the other clan
+    await leavers.tick(NOW + 1.5 * HOUR)
+    assert bot.sent == []
+    coc.members[RESERVE] = ["#2PL"]
+    for hours in (2, 3):
+        await leavers.tick(NOW + hours * HOUR)
+    await db.remove_kicked(GROUP_ID, "#2PC")  # taken off the list and listed again: a clean start
+    assert await db.sent_events(GROUP_ID, AWAY) == set()
+    await db.add_kicked(GROUP_ID, "#2PC", "Ann <b>", "rude")
+    await leavers.tick(NOW + 4 * HOUR)
+    await db.prune_sent_events(days=-1)
+    coc.members[RESERVE] = ["#2PL", "#2PC"]
+    await leavers.tick(NOW + 9 * HOUR)  # 23:00 in Kyiv: waits for the morning
+    assert bot.sent == []
+    for hours in (19, 20):
+        await leavers.tick(NOW + hours * HOUR)
+    ((text, markup),) = bot.sent
+    assert "<b>Ann &lt;b&gt;</b>" in text and "Reason: rude" in text
+    assert markup.inline_keyboard[0][0].callback_data == "k:del:#2PC"

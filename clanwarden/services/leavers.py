@@ -1,4 +1,5 @@
-"""Notices that a player with bad attacks has left the group's clans and asks whether to remember them.
+"""Notices that a player with bad attacks has left the group's clans and asks whether to remember them,
+and that somebody from the blacklist is back.
 
 The game API doesn't say whether a player was kicked or left, so admins decide. The question is
 asked once; it can be asked again only after the player has been back in one of the clans.
@@ -13,11 +14,12 @@ from datetime import UTC, datetime, timedelta
 
 from aiogram import Bot
 from aiogram.exceptions import TelegramForbiddenError
+from aiogram.types import InlineKeyboardMarkup
 
 from clanwarden import texts
-from clanwarden.bot.keyboards import left_menu
+from clanwarden.bot.keyboards import kick_menu, left_menu
 from clanwarden.coc.client import CocApiError, CocClient
-from clanwarden.db import LEFT, ChatSettings, Database
+from clanwarden.db import AWAY, LEFT, ChatSettings, Database
 from clanwarden.i18n import Translator
 from clanwarden.services.notifications import is_quiet
 from clanwarden.services.notifier import send_html
@@ -94,9 +96,22 @@ class Leavers:
         asked = await self.db.sent_events(chat.chat_id, LEFT)
         for tag in asked & present:
             await self.db.unmark_sent(chat.chat_id, LEFT, tag)
+        kicked = await self.db.kicked(chat.chat_id)
+        away = await self.db.sent_events(chat.chat_id, AWAY)
+        for tag in away & present:
+            # Somebody listed before being kicked in the game hasn't come back: they were never away.
+            if is_quiet(now):
+                continue
+            if tag in kicked:
+                text = texts.kicked_is_back(Translator(chat.language), kicked[tag])
+                if not await self._send(chat, text, kick_menu("del", [(tag, kicked[tag].name)])):
+                    continue
+            await self.db.unmark_sent(chat.chat_id, AWAY, tag)
         if not complete:
             return  # without every list a move between the clans looks like leaving
-        kicked = await self.db.kicked(chat.chat_id)
+        for tag in kicked.keys() - present - away:
+            if now - self._gone.setdefault((chat.chat_id, tag), now) >= GRACE:
+                await self.db.mark_sent(chat.chat_id, AWAY, tag)
         for tag, (name, missed, weak) in (await bad_players(self.db, clans)).items():
             if tag in present:
                 continue
@@ -106,13 +121,13 @@ class Leavers:
             t = Translator(chat.language)
             text = texts.left_question(t, name, missed, weak)
             markup = left_menu(t, tag, missed, weak)
-            try:
-                message_id = await send_html(
-                    self.bot, chat.chat_id, text, chat.thread_id, reply_markup=markup
-                )
-            except TelegramForbiddenError:
-                log.warning("The bot was removed from chat %s — dropping its settings", chat.chat_id)
-                await self.db.delete_chat(chat.chat_id)
-                return
-            if message_id:
+            if await self._send(chat, text, markup):
                 await self.db.mark_sent(chat.chat_id, LEFT, tag)
+
+    async def _send(self, chat: ChatSettings, text: str, markup: InlineKeyboardMarkup) -> bool:
+        try:
+            return bool(await send_html(self.bot, chat.chat_id, text, chat.thread_id, reply_markup=markup))
+        except TelegramForbiddenError:
+            log.warning("The bot was removed from chat %s — dropping its settings", chat.chat_id)
+            await self.db.delete_chat(chat.chat_id)
+            return False

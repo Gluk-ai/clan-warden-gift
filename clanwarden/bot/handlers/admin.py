@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextlib
+from datetime import UTC, datetime
 
 from aiogram import Router
 from aiogram.exceptions import TelegramBadRequest
@@ -10,12 +11,14 @@ from aiogram.filters import Command, CommandObject
 from aiogram.types import CallbackQuery, Message
 
 from clanwarden import texts
+from clanwarden.bot import views
 from clanwarden.bot.handlers.war import clan_name
-from clanwarden.bot.helpers import api_error_key, is_admin, is_group, reply
+from clanwarden.bot.helpers import api_error_key, group_clans, is_admin, is_group, reply
 from clanwarden.bot.keyboards import (
     AUTODELETE_CYCLE,
     REMIND_HOURS_CYCLE,
     SettingsCb,
+    back_button,
     language_menu,
     next_in_cycle,
     settings_menu,
@@ -24,6 +27,7 @@ from clanwarden.coc.client import CocApiError, CocClient
 from clanwarden.coc.tags import normalize_tag
 from clanwarden.db import CHAT_TOGGLES, ChatSettings, Database
 from clanwarden.i18n import Translator
+from clanwarden.services.wars import WarService
 from clanwarden.texts import e
 
 router = Router(name="admin")
@@ -128,9 +132,34 @@ async def cmd_settings(
     await reply(message, text, chat_settings, reply_markup=settings_menu(t, chat))
 
 
+async def health(t: Translator, chat: ChatSettings, db: Database, coc: CocClient, wars: WarService) -> str:
+    clans = [tag for tag in await group_clans(chat, db) if tag]
+    if not clans:
+        return t("err_no_clan")
+    return await views.view_health(t, db, coc, wars, clans, datetime.now(UTC))
+
+
+@router.message(Command("health"))
+async def cmd_health(
+    message: Message,
+    t: Translator,
+    chat_settings: ChatSettings | None,
+    db: Database,
+    coc: CocClient,
+    wars: WarService,
+) -> None:
+    if await ensure_admin(message, t, chat_settings):
+        await reply(message, await health(t, chat_settings, db, coc, wars), chat_settings)
+
+
 @router.callback_query(SettingsCb.filter())
 async def on_settings(
-    query: CallbackQuery, callback_data: SettingsCb, t: Translator, db: Database, coc: CocClient
+    query: CallbackQuery,
+    callback_data: SettingsCb,
+    t: Translator,
+    db: Database,
+    coc: CocClient,
+    wars: WarService,
 ) -> None:
     message = query.message
     if not isinstance(message, Message):
@@ -149,6 +178,11 @@ async def on_settings(
         return
 
     chat = await db.ensure_chat(chat_id)
+    if action == "health":
+        with contextlib.suppress(TelegramBadRequest):
+            await message.edit_text(await health(t, chat, db, coc, wars), reply_markup=back_button(t))
+        await query.answer()
+        return
     if action in CHAT_TOGGLES:
         await db.toggle_chat_flag(chat_id, action)
     elif action == "remind_hours":
