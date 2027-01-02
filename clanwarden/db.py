@@ -132,6 +132,17 @@ MIGRATIONS: list[str] = [
     "UPDATE users SET language = NULL;",
     # 7: a player's own time zone for personal reminders (NULL = the clan's, Kyiv)
     "ALTER TABLE users ADD COLUMN timezone TEXT;",
+    # 8: players the group has kicked from its clans, so that a return doesn't go unnoticed
+    """
+    CREATE TABLE kicked (
+        chat_id     INTEGER NOT NULL,
+        player_tag  TEXT NOT NULL,
+        player_name TEXT NOT NULL,
+        reason      TEXT NOT NULL,
+        added_at    TEXT NOT NULL,
+        PRIMARY KEY (chat_id, player_tag)
+    );
+    """,
 ]
 
 CHAT_TOGGLES = ("notify_prep", "notify_start", "notify_remind", "notify_end", "mention_players")
@@ -176,6 +187,8 @@ class WarRecord:
     wins: int
     losses: int
     ties: int
+    opponent: str = ""  # of the latest war
+    ended_at: str = ""
 
 
 @dataclass(frozen=True)
@@ -217,6 +230,24 @@ class WarAttack:
     destruction: float
     cleanup: bool  # three stars on a base where clanmates had failed to take them
     number: int = 1  # the player's first or second attack of the war
+
+
+@dataclass(frozen=True)
+class WarAttendance:
+    """Who took part in one finished war and how many attacks each player skipped."""
+
+    ended_at: str
+    members: dict[str, tuple[str, int, int]]  # tag → (name, attacks allowed, attacks missed)
+
+
+@dataclass(frozen=True)
+class Kicked:
+    """A player the group has kicked; the bot warns when they show up in a war again."""
+
+    tag: str
+    name: str
+    reason: str
+    added_at: str
 
 
 @dataclass(frozen=True)
@@ -329,6 +360,47 @@ class Database:
             "INSERT OR IGNORE INTO chat_clans (chat_id, clan_tag) VALUES (?, ?)", (chat_id, clan_tag)
         )
         await self.conn.commit()
+
+    async def add_kicked(self, chat_id: int, tag: str, name: str, reason: str) -> None:
+        """Repeating it without a reason keeps the old one."""
+        await self.conn.execute(
+            """
+            INSERT INTO kicked (chat_id, player_tag, player_name, reason, added_at) VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT (chat_id, player_tag) DO UPDATE SET
+                player_name = excluded.player_name,
+                reason = CASE WHEN excluded.reason = '' THEN kicked.reason ELSE excluded.reason END,
+                added_at = excluded.added_at
+            """,
+            (chat_id, tag, name, reason, datetime.now(UTC).isoformat()),
+        )
+        await self.conn.commit()
+
+    async def remove_kicked(self, chat_id: int, tag: str) -> bool:
+        cur = await self.conn.execute(
+            "DELETE FROM kicked WHERE chat_id = ? AND player_tag = ?", (chat_id, tag)
+        )
+        await self.conn.commit()
+        return cur.rowcount > 0
+
+    async def kicked(self, chat_id: int) -> dict[str, Kicked]:
+        """By player tag, the latest first."""
+        async with self.conn.execute(
+            "SELECT player_tag, player_name, reason, added_at FROM kicked WHERE chat_id = ? "
+            "ORDER BY added_at DESC",
+            (chat_id,),
+        ) as cur:
+            return {row[0]: Kicked(*row) for row in await cur.fetchall()}
+
+    async def war_players(self, clan_tag: str) -> dict[str, str]:
+        """Tag → latest name of everyone who has played a recorded war for the clan."""
+        async with self.conn.execute(
+            """
+            SELECT m.player_tag, m.player_name FROM war_members m JOIN wars w USING (war_key, clan_tag)
+            WHERE clan_tag = ? ORDER BY w.ended_at
+            """,
+            (clan_tag,),
+        ) as cur:
+            return {row[0]: row[1] for row in await cur.fetchall()}
 
     async def reserve_clan_tag(self, chat_id: int) -> str | None:
         """The group's extra clan, which the bot calls the reserve (резерв)."""
@@ -577,15 +649,15 @@ class Database:
         extra, params = self._wars_filter(cwl_season)
         async with self.conn.execute(
             f"""
-            SELECT result, COUNT(*) FROM (
-                SELECT result FROM wars WHERE clan_tag = ? {extra} ORDER BY ended_at DESC LIMIT ?
-            ) GROUP BY result
+            SELECT result, opponent_name, ended_at FROM wars WHERE clan_tag = ? {extra}
+            ORDER BY ended_at DESC LIMIT ?
             """,
             (clan_tag, *params, limit),
         ) as cur:
-            counts = {row[0]: row[1] for row in await cur.fetchall()}
-        wins, losses, ties = counts.get("win", 0), counts.get("lose", 0), counts.get("tie", 0)
-        return WarRecord(wars=wins + losses + ties, wins=wins, losses=losses, ties=ties)
+            rows = await cur.fetchall()
+        counts = Counter(row[0] for row in rows)
+        opponent, ended_at = (rows[0][1] or "", rows[0][2]) if rows else ("", "")
+        return WarRecord(len(rows), counts["win"], counts["lose"], counts["tie"], opponent, ended_at)
 
     async def clan_player_stats(
         self, clan_tag: str, limit: int, cwl_season: str | None = None
@@ -653,6 +725,44 @@ class Database:
                     )
                 )
         return found
+
+    async def war_places(self, clan_tag: str, cwl_season: str | None = None) -> dict[str, int]:
+        """Player tag → place on the map of the latest war in war_attacks; empty without its snapshot."""
+        extra, params = self._wars_filter(cwl_season)
+        async with self.conn.execute(
+            f"""
+            SELECT body FROM war_snapshots WHERE clan_tag = ? AND war_key = (
+                SELECT war_key FROM wars WHERE clan_tag = ? {extra} ORDER BY ended_at DESC LIMIT 1
+            )
+            """,
+            (clan_tag, clan_tag, *params),
+        ) as cur:
+            row = await cur.fetchone()
+        if not row:
+            return {}
+        war = War.from_api(json.loads(row[0])).oriented(clan_tag)
+        return {m.tag: place for place, m in enumerate(war.clan.members, start=1)}
+
+    async def attendance(self, clan_tag: str, limit: int) -> list[WarAttendance]:
+        """The clan's last `limit` recorded wars of any kind, the oldest first."""
+        async with self.conn.execute(
+            """
+            WITH recent AS (
+                SELECT war_key, clan_tag, ended_at FROM wars WHERE clan_tag = ?
+                ORDER BY ended_at DESC LIMIT ?
+            )
+            SELECT war_key, ended_at, player_tag, player_name, attacks_allowed, attacks_used
+            FROM recent JOIN war_members USING (war_key, clan_tag)
+            ORDER BY ended_at, war_key
+            """,
+            (clan_tag, limit),
+        ) as cur:
+            rows = await cur.fetchall()
+        wars: dict[str, WarAttendance] = {}
+        for war_key, ended_at, tag, name, allowed, used in rows:
+            war = wars.setdefault(war_key, WarAttendance(ended_at, {}))
+            war.members[tag] = (name, allowed, allowed - used)
+        return list(wars.values())
 
     async def player_wars(self, player_tag: str, limit: int) -> list[PlayerWar]:
         async with self.conn.execute(

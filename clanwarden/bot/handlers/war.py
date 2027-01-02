@@ -38,6 +38,7 @@ CLAN_ACTIONS = ("war", "missed", "lvk", "lvktab", "stats", "warlog")
 CWL_WORDS = ("cwl", "lvk", "лвк")
 MAX_WARLOG = 20
 DEFAULT_WARLOG = 5
+MAX_STATS = 50
 
 
 async def clan_from_arg(
@@ -87,17 +88,21 @@ async def render(
             return await views.view_player_stats(t, db, tag), None
 
         clan_tag = await clan_from_arg(" ".join(words) or None, chat=chat, user_id=user_id, db=db, coc=coc)
+        # Marks are for the group that made the list and only in its own clans: playing for others is fine.
+        ours = chat and clan_tag in await group_clans(chat, db)
+        kicked = await db.kicked(chat.chat_id) if ours else {}
         if action == "war":
-            text = await views.view_war(t, wars, clan_tag)
+            text = await views.view_war(t, wars, clan_tag, kicked)
         elif action == "missed":
-            text = await views.view_missed(t, wars, db, clan_tag)
+            text = await views.view_missed(t, wars, clan_tag, kicked)
         elif action == "lvk":
-            text = await views.view_cwl(t, wars, clan_tag)
+            text = await views.view_cwl(t, wars, clan_tag, kicked)
         elif action == "lvktab":
             text = await views.view_cwl_table(t, wars, clan_tag)
         elif action == "stats":
-            args = ["cwl" if o in CWL_WORDS else o for o in options]
-            text = await views.view_stats(t, db, coc, clan_tag, args)
+            wars_count = next((max(1, min(int(o), MAX_STATS)) for o in options if o.isdecimal()), 1)
+            period = "cwl" if any(o in CWL_WORDS for o in options) else str(wars_count)
+            text = await views.view_stats(t, db, coc, clan_tag, period, kicked)
         elif action == "warlog":
             limit = next((max(1, min(int(o), MAX_WARLOG)) for o in options if o.isdecimal()), DEFAULT_WARLOG)
             text = await views.view_warlog(t, coc, clan_tag, limit)
@@ -109,11 +114,13 @@ async def render(
         return t(api_error_key(exc)), None
 
     main, reserve = await group_clans(chat, db)
+    role = {reserve: "reserve", main: "main"}.get(clan_tag)
+    if role and reserve:
+        text = f"{t(f'clan_{role}')}\n{text}"
+    if role and action == "stats":
+        return text, clan_buttons(t, action, role, reserve=bool(reserve), period=period)
     if not reserve:
         return text, None
-    role = {main: "main", reserve: "reserve"}.get(clan_tag)
-    if role:
-        text = f"{t(f'clan_{role}')}\n{text}"
     return text, None if options else clan_buttons(t, action, role)
 
 
@@ -171,7 +178,8 @@ async def on_menu(
     if not isinstance(message, Message):
         await query.answer(t("menu_outdated"), show_alert=True)
         return
-    action, _, role = callback_data.action.partition("-")
+    action, _, rest = callback_data.action.partition("-")
+    role, _, period = rest.partition("-")
     group = is_group(message)
 
     if action == "main":
@@ -189,7 +197,7 @@ async def on_menu(
         markup = settings_menu(t, chat_settings)
     elif action == "me" or action in CLAN_ACTIONS:
         await query.answer(t("loading"))
-        arg = {"main": "основа", "reserve": "резерв"}.get(role)
+        arg = " ".join(filter(None, [{"main": "основа", "reserve": "резерв"}.get(role), period])) or None
         text, markup = await render(
             action, t, arg=arg, chat=chat_settings, user_id=query.from_user.id, db=db, wars=wars, coc=coc
         )

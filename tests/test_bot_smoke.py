@@ -308,14 +308,22 @@ async def test_stats_command(env):
     out = await feed(msg_update("/stats", chat_id=GROUP_ID, user_id=PLAYER_ID))
     assert "<b>6⭐</b>: Alice</blockquote>" in out[0]
     assert ">Alice</td>" in out[0] and ">Bob</td>" in out[0]
-    assert "<b>2/2</b>: Bob" in out[0]
+    assert ">🔴 Bob</td>" in out[0]
 
     # "200" is a valid tag syntactically, but a bare number means "how many wars".
     out = await feed(msg_update("/stats 200", chat_id=GROUP_ID, user_id=PLAYER_ID))
-    assert "wars counted: 1" in out[0]
+    assert "vs <b>Rivals</b>" in out[0] and "🏆" in out[0]  # only one war so far
+    older = war_json("warEnded", ours=ours, end_in=-timedelta(days=3))
+    await db.record_war(War.from_api(older))
+    assert "vs <b>Rivals</b>" in (await feed(msg_update("/stats", chat_id=GROUP_ID, user_id=PLAYER_ID)))[0]
+    for update in (
+        msg_update("/stats 200", chat_id=GROUP_ID, user_id=PLAYER_ID),
+        callback_update("m:stats-main-10", chat_id=GROUP_ID, user_id=PLAYER_ID),
+    ):
+        assert "wars counted: 2" in (await feed(update))[0]
 
     out = await feed(msg_update("/stats #2PP", chat_id=GROUP_ID, user_id=PLAYER_ID))
-    assert "Alice" in out[0] and "attacks 2/2" in out[0]
+    assert "Alice" in out[0] and ">2/2</td>" in out[0]
 
     out = await feed(msg_update("/stats cwl", chat_id=GROUP_ID, user_id=PLAYER_ID))
     assert "No CWL wars recorded yet" in out[0]

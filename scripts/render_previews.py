@@ -214,6 +214,10 @@ def page(t: Translator, title: str, subtitle: str) -> str:
     links = {f"#P{i}": Link(f"#P{i}", 1000 + i, n, True) for i, n in enumerate(NAMES) if i not in (8,)}
     rnd, group, cwl_wars = cwl()
     record, players = stats()
+    attendance = [
+        ("01.01", {"#P8": ("Shadow", 2, 1), "#P7": ("Maria", 2, 1)}),
+        ("03.01", {"#P8": ("Shadow", 2, 1), "#P7": ("Maria", 2, 0), "#P5": ("Snow", 2, 2)}),
+    ]
     attacks = [WarAttack("#P7", "Maria", 12, 7, 3, 100, True), WarAttack("#P5", "Snow", 9, 6, 2, 64, False)]
     settings = ChatSettings(
         chat_id=-1, clan_tag="#IRON", thread_id=None, remind_hours=3, notify_prep=True, notify_start=True,
@@ -226,7 +230,7 @@ def page(t: Translator, title: str, subtitle: str) -> str:
         bubble(texts.notify_reminder(t, war, NOW, links, use_mentions=True), time="15:19"),
         bubble(texts.cwl_round(t, rnd, NOW), time="16:02"),
         bubble(texts.cwl_table(t, group, compute_standings(group, cwl_wars), "#C0"), time="16:02"),
-        bubble(texts.clan_stats(t, "Iron Legion", record, players, attacks), time="17:40"),
+        bubble(texts.clan_stats(t, "Iron Legion", record, players, attacks, attendance), time="17:40"),
         bubble(texts.settings_text(t, settings, "Iron Legion"), keyboard, time="17:58"),
     ]
     return f"""<!DOCTYPE html><html><head><meta charset="utf-8"><style>{CSS}</style></head>

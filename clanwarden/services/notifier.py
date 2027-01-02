@@ -24,7 +24,7 @@ from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError, Teleg
 from clanwarden import texts
 from clanwarden.coc.client import CocApiError, InvalidIp, Maintenance
 from clanwarden.coc.models import War, WarState
-from clanwarden.db import ChatSettings, Database, Link
+from clanwarden.db import ChatSettings, Database, Kicked, Link
 from clanwarden.i18n import Translator
 from clanwarden.services.notifications import (
     LOCAL_TZ,
@@ -142,7 +142,8 @@ class Notifier:
         reserve = await self.db.reserve_clan_tag(chat.chat_id)
         label = t("clan_reserve" if chat.clan_tag == reserve else "clan_main") + "\n" if reserve else ""
         for event in events:
-            text = label + self._render(t, event, war, now, chat, links)
+            kicked = await self.db.kicked(chat.chat_id) if event is Event.PREPARATION else {}
+            text = label + self._render(t, event, war, now, chat, links, kicked)
             try:
                 message_id = await send_html(self.bot, chat.chat_id, text, chat.thread_id)
             except TelegramForbiddenError:
@@ -185,10 +186,16 @@ class Notifier:
 
     @staticmethod
     def _render(
-        t: Translator, event: Event, war: War, now: datetime, chat: ChatSettings, links: dict[str, Link]
+        t: Translator,
+        event: Event,
+        war: War,
+        now: datetime,
+        chat: ChatSettings,
+        links: dict[str, Link],
+        kicked: dict[str, Kicked],
     ) -> str:
         if event is Event.PREPARATION:
-            return texts.notify_preparation(t, war, now)
+            return texts.notify_preparation(t, war, now, kicked)
         if event is Event.BATTLE_START:
             return texts.notify_battle_start(t, war, now, chat.rules)
         if event is Event.REMINDER:

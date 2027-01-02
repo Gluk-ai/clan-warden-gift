@@ -9,7 +9,9 @@ from clanwarden.i18n import LANGUAGE_NAMES, Translator
 
 
 class MenuCb(CallbackData, prefix="m"):
-    action: str  # "missed", or "missed-reserve" / "missed-main" for one of the group's two clans
+    # "missed"; "missed-reserve" / "missed-main" for one of the group's two clans;
+    # "stats-main-10" with a period: a number of wars or "cwl"
+    action: str
 
 
 class SettingsCb(CallbackData, prefix="s"):
@@ -17,6 +19,11 @@ class SettingsCb(CallbackData, prefix="s"):
 
 
 class UnlinkCb(CallbackData, prefix="u"):
+    tag: str
+
+
+class KickCb(CallbackData, prefix="k"):
+    action: str  # "add" or "del"
     tag: str
 
 
@@ -61,12 +68,24 @@ def back_button(t: Translator, refresh_action: str | None = None) -> InlineKeybo
     return kb.as_markup()
 
 
-def clan_buttons(t: Translator, action: str, role: str | None) -> InlineKeyboardMarkup:
-    """Under any clan answer: switch between the two clans. Pressing the current one refreshes it."""
+def clan_buttons(
+    t: Translator, action: str, role: str | None, *, reserve: bool = True, period: str | None = None
+) -> InlineKeyboardMarkup:
+    """Under any clan answer: switch between the two clans. Pressing the current one refreshes it.
+
+    Stats also have a row with the period, which stays the same when the clan is switched.
+    """
     kb = InlineKeyboardBuilder()
-    for name in ("main", "reserve"):
+    if period:
+        for value in ("1", "10"):
+            mark = "• " if value == period else ""
+            kb.button(
+                text=mark + t(f"btn_stats_{value}"), callback_data=MenuCb(action=f"{action}-{role}-{value}")
+            )
+    suffix = f"-{period}" if period else ""
+    for name in ("main", "reserve") if reserve else ():
         mark = "• " if name == role else ""
-        kb.button(text=mark + t(f"btn_{name}"), callback_data=MenuCb(action=f"{action}-{name}"))
+        kb.button(text=mark + t(f"btn_{name}"), callback_data=MenuCb(action=f"{action}-{name}{suffix}"))
     kb.button(text=t("btn_menu"), callback_data=MenuCb(action="main"))
     kb.adjust(2)
     return kb.as_markup()
@@ -106,5 +125,15 @@ def unlink_menu(t: Translator, tags_with_names: list[tuple[str, str]]) -> Inline
     kb = InlineKeyboardBuilder()
     for tag, name in tags_with_names:
         kb.button(text=t("btn_unlink", name=name, tag=tag), callback_data=UnlinkCb(tag=tag))
+    kb.adjust(1)
+    return kb.as_markup()
+
+
+def kick_menu(action: str, players: list[tuple[str, str]]) -> InlineKeyboardMarkup:
+    """One button per (tag, name). The name is shown with its tag: there may be namesakes."""
+    kb = InlineKeyboardBuilder()
+    for tag, name in players:
+        mark = "⛔" if action == "add" else "↩️"
+        kb.button(text=f"{mark} {name} ({tag})", callback_data=KickCb(action=action, tag=tag))
     kb.adjust(1)
     return kb.as_markup()

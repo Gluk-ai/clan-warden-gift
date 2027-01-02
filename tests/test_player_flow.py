@@ -111,6 +111,15 @@ def test_buttons_and_menu_commands_are_valid():
     assert "m:war" in actions and not any(a.endswith(("-main", "-reserve")) for a in actions)
     row = clan_buttons(t, "missed", "reserve").inline_keyboard[0]
     assert [b.text.startswith("•") for b in row] == [False, True]
+
+    def stats(**kwargs):
+        rows = clan_buttons(t, "stats", "reserve", **kwargs).inline_keyboard
+        return [[(b.callback_data, b.text.startswith("•")) for b in row] for row in rows]
+
+    periods = [("m:stats-reserve-1", False), ("m:stats-reserve-10", True)]
+    clans = [("m:stats-main-10", False), ("m:stats-reserve-10", True)]  # the period stays
+    assert stats(period="10") == [periods, clans, [("m:main", False)]]
+    assert stats(period="10", reserve=False) == [periods, [("m:main", False)]]
     for name in {*GROUP_COMMANDS, *PRIVATE_COMMANDS}:
         assert name.isascii() and all(f"cmd_{name}" in c for c in CATALOGS.values())
 
@@ -138,7 +147,7 @@ async def test_me_shows_accounts_in_both_clans(two_clans):
 
     out = await views.view_me(Translator("en"), Wars(), db, Coc(), PLAYER_ID)
     first, second = out.split("Second")
-    assert "⭐3" in first and "⭐2" in second and "not in the current war" not in out
+    assert "<b>3</b>⭐" in first and "<b>2</b>⭐" in second and "not in the current war" not in out
 
 
 async def test_player_sets_their_time_zone(two_clans):

@@ -99,6 +99,8 @@ async def test_war_attacks(db, our_side):
         ("P4", 4, 4, 2, False, 2),
     ]
     assert len(await db.war_attacks("#OURS", limit=10)) == 10
+    assert await db.war_places("#OURS") == {"#P1": 1, "#P2": 2, "#P3": 3, "#P4": 4, "#P5": 5}
+    assert await db.war_places("#OURS", "2026-01") == {}
     assert await db.war_attacks("#OURS", limit=10, cwl_season="2026-01") == []
 
 
@@ -135,6 +137,12 @@ async def test_war_history_and_stats(db):
     # Only the last war.
     last = {s.tag: s for s in await db.clan_player_stats("#OURS", limit=1)}
     assert last["#P1"].stars == 6
+
+    assert [war.members for war in await db.attendance("#OURS", limit=5)] == [
+        {"#P1": ("Alice", 2, 0), "#P2": ("Bob", 2, 2)},
+        {"#P1": ("Alice", 2, 0), "#P2": ("Bob", 2, 1)},
+    ]
+    assert len(await db.attendance("#OURS", limit=1)) == 1
 
     history = await db.player_wars("#P1", limit=5)
     assert [h.stars for h in history] == [6, 4]
