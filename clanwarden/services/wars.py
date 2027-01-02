@@ -128,13 +128,15 @@ class WarService:
             return regular
         return cwl.war if cwl else None
 
-    async def cwl_standings(self, clan_tag: str) -> tuple[CwlGroup, list[CwlStanding]] | None:
+    async def cwl_standings(self, clan_tag: str) -> tuple[CwlGroup, list[CwlStanding], int] | None:
+        """The group, its table, and how many of its wars could not be loaded."""
         group = await self.client.get_league_group(clan_tag)
         if not group:
             return None
         tags = [t for rnd in group.rounds for t in rnd]
         wars = await asyncio.gather(*(self.client.get_cwl_war(t) for t in tags), return_exceptions=True)
-        return group, compute_standings(group, [w for w in wars if isinstance(w, War)])
+        loaded = [w for w in wars if isinstance(w, War)]
+        return group, compute_standings(group, loaded), len(wars) - len(loaded)
 
 
 def compute_standings(group: CwlGroup, wars: list[War]) -> list[CwlStanding]:

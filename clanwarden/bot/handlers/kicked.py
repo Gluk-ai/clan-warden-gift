@@ -103,7 +103,8 @@ async def cmd_kick(
             )
             return
         tag, name = found.popitem()
-    await reply(message, await _remember(t, db, chat_id, tag, name, reason), chat_settings)
+    text = await _remember(t, db, chat_id, tag, name, reason)
+    await reply(message, text, chat_settings, reply_markup=kick_menu("del", [(tag, name)]))
 
 
 async def _remember(t: Translator, db: Database, chat_id: int, tag: str, name: str, reason: str = "") -> str:
@@ -157,6 +158,7 @@ async def on_kick(
     if callback_data.action == "add":
         name = (await _known_players(chat_settings, db, coc)).get(tag, tag)
         text = await _remember(t, db, message.chat.id, tag, name)
+        buttons = {"reply_markup": kick_menu("del", [(tag, name)])}
     else:
         await db.remove_kicked(message.chat.id, tag)
         text, buttons = await _kicked_page(t, db, message.chat.id)

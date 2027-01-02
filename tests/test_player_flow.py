@@ -88,7 +88,7 @@ async def test_group_notification_says_which_clan(two_clans, monkeypatch):
     _, db = two_clans
     sent = []
 
-    async def fake_send(bot, chat_id, text, thread_id=None):
+    async def fake_send(bot, chat_id, text, thread_id=None, reply_markup=None):
         sent.append(text)
         return 1
 

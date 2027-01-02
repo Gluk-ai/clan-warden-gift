@@ -56,7 +56,7 @@ async def test_kicked_player_is_marked_on_preparation_day(two_clans, monkeypatch
     await db.add_kicked(GROUP_ID, "#2PY", "Old name", "")
     sent = []
 
-    async def fake_send(bot, chat_id, text, thread_id=None):
+    async def fake_send(bot, chat_id, text, thread_id=None, reply_markup=None):
         sent.append(text)
         return 1
 

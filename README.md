@@ -24,7 +24,7 @@ You run it on your own server with a single command: `docker compose up -d`.
 - **Personal reminders:** if your account still has an attack, the bot messages you privately.
 - **Clan War League:** the current round with the correct opponent, plus group standings with the +10 stars war-win bonus.
 - **Player stats:** stars and destruction of each attack, missed attacks for every player over recent wars or a CWL season — plus each player's own war history. The game API has no per-player war history, so stats are collected from the moment the bot is connected.
-- **Many clans, one bot:** a single running bot can serve several groups, each with its own clan and settings.
+- **One group:** the first group that connects a clan is the only one the bot serves, so strangers can't add it elsewhere and see your players. The group can also have a reserve clan.
 - **Forum topics:** the bot can be limited to one topic so it doesn't get in the way of other conversations.
 - **Account verification:** nobody can claim someone else's tag; ownership is proven with the API token from the game settings.
 - **Reliable:** delivered notifications are journaled in the database, so a restart never duplicates "The war has started!" and never misses a reminder.
@@ -108,7 +108,7 @@ For a long-running setup, wrap it in a systemd service.
 | `/stats` | anywhere | player stats of the last war, with a button for the last 10; `/stats 20`, `/stats cwl` (current CWL season), `/stats #TAG` (one player) |
 | `/checklinks` | anywhere | who has linked an account and who hasn't; tap a tag to copy it |
 | `/link #TAG [TOKEN]` | anywhere | link an account (with a token, verified) |
-| `/unlink [#TAG]` | anywhere | unlink an account; a group admin can unlink a group member's tag |
+| `/unlink [#TAG]` | anywhere | unlink an account; an admin of the clan's group can undo a mistaken link |
 | `/notify` | anywhere | personal reminders on/off |
 | `/timezone` | anywhere | your own time zone for personal reminders, on buttons with the difference from Kyiv (default); any other city: `/timezone Tokyo` |
 | `/language` | anywhere | bot language (for a group: admins only) |
@@ -117,7 +117,7 @@ For a long-running setup, wrap it in a systemd service.
 | `/setclan #TAG` | group, admin | connect a clan to the group |
 | `/settopic` · `/unsettopic` | group, admin | work only in this topic / in the whole chat |
 | `/settings` | group, admin | which notifications to send, reminder timing, mentions, auto-delete of replies |
-| `/setrules text` | group, admin | clan rules shown when a war starts and by `/rules` |
+| `/setrules text` | group, admin | clan rules shown when a war starts and by `/rules`; `/setrules -` clears them |
 | `/kick NAME reason` · `/kicked` | group, admin | remember a kicked player and warn when they get into a war again; the list |
 
 In private chat, `/war`, `/missed` and `/lvk` use the clan of your linked account, or pass a tag: `/war #TAG`.
@@ -151,7 +151,7 @@ The bot copies the database to `data/backups` once a day and keeps the last 7 co
 
 ```bash
 docker compose stop bot
-sudo cp data/clanwarden.db data/clanwarden.db.broken
+sudo mkdir -p data/broken && sudo cp data/clanwarden.db* data/broken/
 sudo rm -f data/clanwarden.db-wal data/clanwarden.db-shm
 sudo cp data/backups/clanwarden-YYYY-MM-DD.db data/clanwarden.db
 sudo chown 1000:1000 data/clanwarden.db
@@ -203,7 +203,7 @@ Self-hosted **Telegram-бот для кланов Clash of Clans** (тг бот 
 - **Личные напоминания:** если у твоего аккаунта осталась атака, бот напишет в личку.
 - **ЛВК:** текущий раунд с правильным соперником и таблица группы с бонусом +10 звёзд за победу.
 - **Статистика игроков:** звёзды и разрушение каждой атаки, пропущенные атаки каждого игрока за последние войны или сезон ЛВК, плюс личная история войн игрока. API игры не отдаёт историю атак по игрокам, поэтому статистика копится с момента подключения бота.
-- **Несколько кланов на одном боте:** один запущенный бот обслуживает несколько групп, у каждой свой клан и свои настройки.
+- **Одна группа:** бот обслуживает только группу, которая первой подключила клан, чтобы посторонние не могли добавить его к себе и видеть ваших игроков. У группы может быть и резервный клан.
 - **Темы (форумы):** бот работает только в выбранной теме и не мешает остальной переписке.
 - **Подтверждение аккаунта:** чужой тег нельзя «занять», владение подтверждается API-токеном из настроек игры.
 - **Надёжность:** журнал отправленных уведомлений хранится в базе, поэтому после перезапуска бот не дублирует «Война началась!» и не пропускает напоминание.
@@ -287,7 +287,7 @@ python -m clanwarden
 | `/stats` | везде | статистика игроков за последнюю войну, кнопкой — за 10; `/stats 20`, `/stats cwl` (текущий сезон ЛВК), `/stats #ТЕГ` (один игрок) |
 | `/checklinks` | везде | кто привязал аккаунт, а кто нет; тег копируется нажатием |
 | `/link #ТЕГ [ТОКЕН]` | везде | привязать аккаунт (с токеном — подтверждённо) |
-| `/unlink [#ТЕГ]` | везде | отвязать аккаунт; админ группы может отвязать тег её участника |
+| `/unlink [#ТЕГ]` | везде | отвязать аккаунт; админ группы клана может снять ошибочную привязку |
 | `/notify` | везде | личные напоминания вкл/выкл |
 | `/timezone` | везде | свой часовой пояс для личных напоминаний кнопками, с разницей от Киева (он по умолчанию); любой другой город: `/timezone Tokyo` |
 | `/language` | везде | язык бота (в группе — только админы) |
@@ -296,7 +296,7 @@ python -m clanwarden
 | `/setclan #ТЕГ` | группа, админ | привязать клан к группе |
 | `/settopic` · `/unsettopic` | группа, админ | работать только в этой теме / во всём чате |
 | `/settings` | группа, админ | какие уведомления слать, за сколько часов напоминать, упоминания, автоудаление ответов |
-| `/setrules текст` | группа, админ | правила клана, бот покажет их в начале войны и по `/rules` |
+| `/setrules текст` | группа, админ | правила клана, бот покажет их в начале войны и по `/rules`; `/setrules -` стирает их |
 | `/kick НИК причина` · `/kicked` | группа, админ | запомнить выгнанного игрока и предупредить, если он снова попал в войну; список |
 
 В личке `/war`, `/missed` и `/lvk` работают для клана вашего привязанного аккаунта, либо укажите тег: `/war #ТЕГ`.
@@ -330,7 +330,7 @@ python -m clanwarden
 
 ```bash
 docker compose stop bot
-sudo cp data/clanwarden.db data/clanwarden.db.broken
+sudo mkdir -p data/broken && sudo cp data/clanwarden.db* data/broken/
 sudo rm -f data/clanwarden.db-wal data/clanwarden.db-shm
 sudo cp data/backups/clanwarden-YYYY-MM-DD.db data/clanwarden.db
 sudo chown 1000:1000 data/clanwarden.db

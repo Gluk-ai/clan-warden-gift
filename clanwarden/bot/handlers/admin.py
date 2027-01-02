@@ -100,7 +100,12 @@ async def cmd_setrules(
     if not await ensure_admin(message, t, chat_settings):
         return
     rules = (command.args or "").strip()
-    if not rules:
+    if not rules:  # most likely they want to know how it works, so nothing may be lost
+        current = (await db.ensure_chat(message.chat.id)).rules
+        text = f"{texts.rules_page(t, current)}\n\n{t('rules_usage')}"
+        await reply(message, text, chat_settings)
+        return
+    if rules in ("-", "–", "—"):
         await db.set_chat_rules(message.chat.id, None)
         await reply(message, t("rules_cleared"), chat_settings)
         return

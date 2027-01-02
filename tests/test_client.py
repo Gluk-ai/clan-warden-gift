@@ -4,7 +4,7 @@ import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestServer
 
-from clanwarden.coc.client import AccessDenied, CocClient, InvalidIp, NotFound
+from clanwarden.coc.client import AccessDenied, CocApiError, CocClient, InvalidIp, NotFound
 from tests.factories import war_json
 
 
@@ -24,6 +24,8 @@ async def api():
             return web.json_response(
                 {"reason": "accessDenied.invalidIp", "message": "Invalid IP 1.2.3.4"}, status=403
             )
+        if path == "/v1/clans/#BROKEN/currentwar":
+            return web.Response(text="<html>")
         if path == "/v1/clans/#OURS/currentwar/leaguegroup":
             return web.json_response({"reason": "notFound"}, status=404)
         if path == "/v1/players/#P1/verifytoken":
@@ -69,3 +71,13 @@ async def test_verify_token(api):
     client, _ = api
     assert await client.verify_player_token("#P1", "good") is True
     assert await client.verify_player_token("#P1", "bad") is False
+
+
+async def test_network_trouble_is_an_api_error_not_a_crash_or_a_missing_war(api):
+    client, _ = api
+    with pytest.raises(CocApiError):
+        await client.get_current_war("#BROKEN")
+    offline = CocClient("test-token", "http://127.0.0.1:9", timeout=2)
+    with pytest.raises(CocApiError):
+        await offline.get_current_war("#OURS")
+    await offline.close()

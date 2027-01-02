@@ -22,6 +22,9 @@ class ChatContextMiddleware(BaseMiddleware):
 
     If an admin bound the bot to a topic (/settopic), messages from other topics
     are ignored so the bot doesn't get in the way of normal conversation.
+
+    Once a group has connected its clan, every other group is ignored: otherwise anyone could
+    add the bot to their own group and get our players' mentions and change their reminders.
     """
 
     async def __call__(
@@ -36,6 +39,8 @@ class ChatContextMiddleware(BaseMiddleware):
         chat_settings: ChatSettings | None = None
 
         if isinstance(message, Message) and message.chat.type in ("group", "supergroup"):
+            if not await db.serves_chat(message.chat.id):
+                return None
             chat_settings = await db.ensure_chat(message.chat.id)
             if (
                 isinstance(event, Message)

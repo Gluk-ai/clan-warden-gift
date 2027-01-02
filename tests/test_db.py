@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pytest
 
 from clanwarden.db import Database
@@ -144,5 +146,12 @@ async def test_war_history_and_stats(db):
     ]
     assert len(await db.attendance("#OURS", limit=1)) == 1
 
+    # Misses of ordinary wars aren't shown in the stats of a CWL season.
+    cwl = replace(finished_war(3, 1, 3, 1, 3), is_cwl=True, cwl_season="2026-01", attacks_per_member=1)
+    await db.record_war(cwl)
+    assert [war.members for war in await db.attendance("#OURS", 5, "2026-01")] == [
+        {"#P1": ("Alice", 1, 0), "#P2": ("Bob", 1, 0)}
+    ]
+
     history = await db.player_wars("#P1", limit=5)
-    assert [h.stars for h in history] == [6, 4]
+    assert [h.stars for h in history] == [6, 3, 4]

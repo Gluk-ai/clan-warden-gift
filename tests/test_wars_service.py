@@ -1,7 +1,9 @@
 from datetime import timedelta
 
+from clanwarden.bot.views import view_cwl_table
 from clanwarden.coc.client import NotFound
 from clanwarden.coc.models import CwlGroup, War, WarState
+from clanwarden.i18n import Translator
 from clanwarden.services.wars import WarService, compute_standings
 from tests.factories import clan, member, war_json
 
@@ -127,3 +129,12 @@ def test_standings_with_win_bonus():
     assert table["#C2"].stars == 16
     first = compute_standings(group, wars)[0]
     assert first.tag == "#OURS"
+
+
+async def test_standings_say_how_many_wars_are_missing():
+    some = {tag: war for tag, war in CWL_WARS.items() if tag != "#R1B"}
+    for wars, missing in ((CWL_WARS, 0), (some, 1)):
+        service = WarService(FakeClient(group=make_group(), cwl_wars=wars))
+        assert (await service.cwl_standings("#OURS"))[2] == missing
+        page = await view_cwl_table(Translator("en"), service, "#OURS")
+        assert ("wars not loaded: 1" in page) is bool(missing)

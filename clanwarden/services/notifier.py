@@ -23,6 +23,8 @@ from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError, Teleg
 from aiogram.types import InlineKeyboardMarkup
 
 from clanwarden import texts
+from clanwarden.bot.helpers import private_chat_url
+from clanwarden.bot.keyboards import private_button
 from clanwarden.coc.client import CocApiError, InvalidIp, Maintenance
 from clanwarden.coc.models import War, WarState
 from clanwarden.db import ChatSettings, Database, Kicked, Link
@@ -156,7 +158,12 @@ class Notifier:
             kicked = await self.db.kicked(chat.chat_id) if event is Event.PREPARATION else {}
             text = label + self._render(t, event, war, now, chat, links, kicked)
             try:
-                message_id = await send_html(self.bot, chat.chat_id, text, chat.thread_id)
+                # Here people see why a personal reminder is worth having.
+                offer = event is Event.REMINDER
+                markup = private_button(t, await private_chat_url(self.bot)) if offer else None
+                message_id = await send_html(
+                    self.bot, chat.chat_id, text, chat.thread_id, reply_markup=markup
+                )
             except TelegramForbiddenError:
                 log.warning("The bot was removed from chat %s — dropping its settings", chat.chat_id)
                 await self.db.delete_chat(chat.chat_id)
