@@ -19,6 +19,7 @@ from clanwarden.bot.helpers import (
     group_clans,
     is_admin,
     is_group,
+    private_chat_url,
     reply,
     resolve_clan,
     rich,
@@ -79,6 +80,7 @@ async def render(
     db: Database,
     wars: WarService,
     coc: CocClient,
+    private_url: str | None = None,
 ) -> tuple[str, InlineKeyboardMarkup | None]:
     """The answer and the buttons under it (None when switching clans makes no sense)."""
     words = (arg or "").split()
@@ -130,7 +132,12 @@ async def render(
         return text, clan_buttons(t, action, role, reserve=bool(reserve), period=period)
     if not reserve:
         return text, None
-    return text, None if options else clan_buttons(t, action, role)
+    return text, None if options else clan_buttons(t, action, role, private_url=private_url)
+
+
+async def _private_url(action: str, message: Message) -> str | None:
+    """The list of linked accounts tells people in the group to write to the bot privately."""
+    return await private_chat_url(message.bot) if action == "checklinks" and is_group(message) else None
 
 
 async def clan_name(coc: CocClient, chat: ChatSettings) -> str | None:
@@ -164,6 +171,7 @@ async def cmd_war(
         db=db,
         wars=wars,
         coc=coc,
+        private_url=await _private_url(action, message),
     )
     await reply(message, text, chat_settings, reply_markup=markup)
 
@@ -219,7 +227,15 @@ async def on_menu(
         await query.answer(t("loading"))
         arg = " ".join(filter(None, [{"main": "основа", "reserve": "резерв"}.get(role), period])) or None
         text, markup = await render(
-            action, t, arg=arg, chat=chat_settings, user_id=query.from_user.id, db=db, wars=wars, coc=coc
+            action,
+            t,
+            arg=arg,
+            chat=chat_settings,
+            user_id=query.from_user.id,
+            db=db,
+            wars=wars,
+            coc=coc,
+            private_url=await _private_url(action, message),
         )
         markup = markup or back_button(t, refresh_action=callback_data.action)
     else:  # a button from an older version of the bot

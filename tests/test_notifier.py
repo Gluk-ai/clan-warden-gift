@@ -14,9 +14,15 @@ from tests.factories import NOW, war_json
 class FakeBot:
     def __init__(self):
         self.sent: list[tuple[int, str, int | None]] = []
+        self.buttons: dict[int, str] = {}
+
+    async def me(self):
+        return SimpleNamespace(username="cocwarbot")
 
     async def send_message(self, chat_id, text, message_thread_id=None, **kwargs):
         self.sent.append((chat_id, text, message_thread_id))
+        if markup := kwargs.get("reply_markup"):
+            self.buttons[chat_id] = markup.inline_keyboard[0][0].url
         return SimpleNamespace(message_id=len(self.sent))
 
 
@@ -54,6 +60,7 @@ async def test_reminder_is_sent_once_with_mentions_and_dm(db):
     assert len(group_msgs) == 1 and group_msgs[0][2] == 7  # into the right topic
     assert "tg://user?id=42" in group_msgs[0][1]
     assert len(dm_msgs) == 1 and "Bob" in dm_msgs[0][1]
+    assert bot.buttons == {-100: "https://t.me/cocwarbot?start=1"}  # only the group is invited
 
     # Another poll (or a bot restart) duplicates nothing.
     await notifier.tick(now=NOW + timedelta(minutes=2))

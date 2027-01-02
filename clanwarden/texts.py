@@ -289,7 +289,9 @@ def cwl_round(t: Translator, rnd: CwlRound, now: datetime, kicked: Collection[st
     return f"<p>{header}</p>{war_page(t, rnd.war, now, rnd.round_number, kicked)}"
 
 
-def cwl_table(t: Translator, group: CwlGroup, standings: list[CwlStanding], our_tag: str) -> str:
+def cwl_table(
+    t: Translator, group: CwlGroup, standings: list[CwlStanding], our_tag: str, missing: int = 0
+) -> str:
     medals = {1: "🥇", 2: "🥈", 3: "🥉"}
     rows = []
     for place, row in enumerate(standings, start=1):
@@ -302,7 +304,8 @@ def cwl_table(t: Translator, group: CwlGroup, standings: list[CwlStanding], our_
         )
     table = grid(["№", t("col_clan"), "⭐", "💥", "🏆"], rows)
     title = t("cwl_table_title", season=_month(group.season))
-    return f"<p>{title}</p>{table}<footer>{t('cwl_table_note')}</footer>"
+    warning = f"<br>{t('cwl_table_incomplete', n=missing)}" if missing else ""
+    return f"<p>{title}{warning}</p>{table}<footer>{t('cwl_table_note')}</footer>"
 
 
 # --- links ---
@@ -420,11 +423,15 @@ def _attackers(t: Translator, attacks: list[WarAttack]) -> str:
     return ", ".join(_cap(t, [names[tag] + (f" ×{n}" if n > 1 else "") for tag, n in counts]))
 
 
+def _is_uphill(a: WarAttack) -> bool:
+    return a.stars >= 2 and a.position - a.target >= UPHILL_GAP
+
+
 def _uphill_lines(attacks: list[WarAttack]) -> list[str]:
     """One line per player with the three best attacks, the strongest players first."""
     players: dict[str, list[WarAttack]] = {}
     for a in sorted(
-        (a for a in attacks if a.stars >= 2 and a.position - a.target >= UPHILL_GAP),
+        (a for a in attacks if _is_uphill(a)),
         key=lambda a: (a.stars, a.position - a.target),
         reverse=True,
     ):
@@ -522,7 +529,11 @@ def clan_stats(
     for key, group in (
         ("stats_great", [a for a in attacks if a.stars == 3 and not a.cleanup]),
         ("stats_cleanup", [a for a in attacks if a.cleanup]),
-        ("stats_weak", [a for a in attacks if a.stars == 2 and a.destruction < WEAK_DESTRUCTION]),
+        # Praised above for a hard target, so not scolded here for the percentage.
+        (
+            "stats_weak",
+            [a for a in attacks if a.stars == 2 and a.destruction < WEAK_DESTRUCTION and not _is_uphill(a)],
+        ),
         ("stats_awful", [a for a in attacks if a.stars < 2]),
     ):
         if group:

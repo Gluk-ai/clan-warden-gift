@@ -135,6 +135,10 @@ def schedule_delete(bot: Bot, chat_id: int, message_ids: list[int], minutes: int
     asyncio.get_running_loop().create_task(_later())
 
 
+async def private_chat_url(bot: Bot) -> str:
+    return f"https://t.me/{(await bot.me()).username}?start=1"
+
+
 def rich(text: str) -> InputRichMessage | None:
     """Text with <p> blocks is a rich message; names are escaped, so they can't contain <p>."""
     # skip_entity_detection: a player called "@name" or "site.com" must not become a link.

@@ -303,8 +303,8 @@ class Database:
         async with self.conn.execute("PRAGMA user_version") as cur:
             (version,) = await cur.fetchone()
         for number, script in enumerate(MIGRATIONS[version:], start=version + 1):
-            await self.conn.executescript(script)
-            await self.conn.execute(f"PRAGMA user_version = {number}")
+            # Together, so that a restart in between can't run the same migration twice.
+            await self.conn.executescript(f"BEGIN;\n{script}\n;PRAGMA user_version = {number};\nCOMMIT;")
         await self.conn.commit()
 
     # --- chats ---
@@ -313,6 +313,27 @@ class Database:
         async with self.conn.execute("SELECT * FROM chats WHERE chat_id = ?", (chat_id,)) as cur:
             row = await cur.fetchone()
         return ChatSettings.from_row(row) if row else None
+
+    async def serves_chat(self, chat_id: int) -> bool:
+        """True for a group with a clan; for any group while none has connected one."""
+        async with self.conn.execute(
+            "SELECT COUNT(*), COALESCE(SUM(chat_id = ?), 0) FROM chats WHERE clan_tag IS NOT NULL", (chat_id,)
+        ) as cur:
+            connected, this_one = await cur.fetchone()
+        return not connected or bool(this_one)
+
+    async def move_chat(self, old_id: int, new_id: int) -> None:
+        """Telegram gives a group a new id when it becomes a supergroup."""
+        for table, column in (
+            ("chats", "chat_id"),
+            ("chat_clans", "chat_id"),
+            ("kicked", "chat_id"),
+            ("sent_events", "target_id"),
+        ):
+            await self.conn.execute(
+                f"UPDATE OR REPLACE {table} SET {column} = ? WHERE {column} = ?", (new_id, old_id)
+            )
+        await self.conn.commit()
 
     async def ensure_chat(self, chat_id: int) -> ChatSettings:
         await self.conn.execute("INSERT OR IGNORE INTO chats (chat_id) VALUES (?)", (chat_id,))
@@ -329,6 +350,17 @@ class Database:
 
     async def set_chat_clan(self, chat_id: int, clan_tag: str | None) -> None:
         await self._update_chat(chat_id, "clan_tag", clan_tag)
+
+    async def connect_clan(self, chat_id: int, clan_tag: str) -> bool:
+        """False if another group already has a clan; one statement, so two groups can't both win."""
+        await self.ensure_chat(chat_id)
+        cur = await self.conn.execute(
+            "UPDATE chats SET clan_tag = ? WHERE chat_id = ? AND (clan_tag IS NOT NULL OR NOT EXISTS"
+            " (SELECT 1 FROM chats WHERE clan_tag IS NOT NULL))",
+            (clan_tag, chat_id),
+        )
+        await self.conn.commit()
+        return cur.rowcount > 0
 
     async def set_chat_thread(self, chat_id: int, thread_id: int | None) -> None:
         await self._update_chat(chat_id, "thread_id", thread_id)
@@ -461,9 +493,10 @@ class Database:
         )
         await self.conn.commit()
 
-    async def delete_link(self, player_tag: str, telegram_id: int) -> bool:
+    async def delete_link(self, player_tag: str, telegram_id: int, *, even_verified: bool = True) -> bool:
         cur = await self.conn.execute(
-            "DELETE FROM links WHERE player_tag = ? AND telegram_id = ?", (player_tag, telegram_id)
+            "DELETE FROM links WHERE player_tag = ? AND telegram_id = ? AND (? OR NOT verified)",
+            (player_tag, telegram_id, even_verified),
         )
         await self.conn.commit()
         return cur.rowcount > 0
@@ -754,19 +787,22 @@ class Database:
         war = War.from_api(json.loads(row[0])).oriented(clan_tag)
         return {m.tag: place for place, m in enumerate(war.clan.members, start=1)}
 
-    async def attendance(self, clan_tag: str, limit: int) -> list[WarAttendance]:
-        """The clan's last `limit` recorded wars of any kind, the oldest first."""
+    async def attendance(
+        self, clan_tag: str, limit: int, cwl_season: str | None = None
+    ) -> list[WarAttendance]:
+        """The clan's last `limit` recorded wars (of any kind or of one CWL season), the oldest first."""
+        extra, params = self._wars_filter(cwl_season)
         async with self.conn.execute(
-            """
+            f"""
             WITH recent AS (
-                SELECT war_key, clan_tag, ended_at FROM wars WHERE clan_tag = ?
+                SELECT war_key, clan_tag, ended_at FROM wars WHERE clan_tag = ? {extra}
                 ORDER BY ended_at DESC LIMIT ?
             )
             SELECT war_key, ended_at, player_tag, player_name, attacks_allowed, attacks_used
             FROM recent JOIN war_members USING (war_key, clan_tag)
             ORDER BY ended_at, war_key
             """,
-            (clan_tag, limit),
+            (clan_tag, *params, limit),
         ) as cur:
             rows = await cur.fetchall()
         wars: dict[str, WarAttendance] = {}

@@ -19,11 +19,11 @@ from aiogram.filters import Command, CommandObject
 from aiogram.types import CallbackQuery, Message
 
 from clanwarden import texts
-from clanwarden.bot.helpers import api_error_key, is_admin, is_group, reply
-from clanwarden.bot.keyboards import TimezoneCb, UnlinkCb, timezone_menu, unlink_menu
+from clanwarden.bot.helpers import api_error_key, is_admin, is_group, private_chat_url, reply
+from clanwarden.bot.keyboards import TimezoneCb, UnlinkCb, private_button, timezone_menu, unlink_menu
 from clanwarden.coc.client import CocApiError, CocClient, NotFound
 from clanwarden.coc.tags import normalize_tag
-from clanwarden.db import ChatSettings, Database
+from clanwarden.db import ChatSettings, Database, Link
 from clanwarden.i18n import Translator
 from clanwarden.services.notifications import LOCAL_TZ, ZONES, find_timezone
 from clanwarden.texts import e
@@ -114,20 +114,25 @@ async def cmd_link(
         status=t("link_status_verified" if verified else "link_status_linked"),
     )
     # Someone who already gets private messages doesn't need to be sent to /start again.
-    text += t("link_ready" if await db.dm_recipients([user.id]) else "link_dm_hint")
-    await reply(message, text, chat_settings)
+    ready = bool(await db.dm_recipients([user.id]))
+    text += t("link_ready" if ready else "link_dm_hint")
+    offer = is_group(message) and not ready
+    markup = private_button(t, await private_chat_url(message.bot)) if offer else None
+    await reply(message, text, chat_settings, reply_markup=markup)
 
 
-async def _may_unlink_for(message: Message, owner_id: int) -> bool:
-    """A group admin may undo a mistaken link, but only of somebody in that group:
-    anyone can make a group of their own and be an admin there."""
-    if not is_group(message) or not await is_admin(message.bot, message, message.from_user):
-        return False
-    try:
-        member = await message.bot.get_chat_member(message.chat.id, owner_id)
-    except TelegramAPIError:
-        return False
-    return member.status not in ("left", "kicked") and getattr(member, "is_member", True)
+async def _may_unlink(message: Message, chat: ChatSettings | None, link: Link, db: Database) -> bool:
+    """Your own link, or a mistaken one if you are an admin of the clan's group.
+    A verified link is never a mistake: its owner has proved that the account is theirs."""
+    if message.from_user and link.telegram_id == message.from_user.id:
+        return True
+    return (
+        # With several groups connected by an older version we can't tell which one is the clan's.
+        bool(chat and chat.clan_tag)
+        and len({c.chat_id for c in await db.configured_chats()}) == 1
+        and not link.verified
+        and await is_admin(message.bot, message, message.from_user)
+    )
 
 
 @router.message(Command("unlink"))
@@ -140,8 +145,11 @@ async def cmd_unlink(
     if command.args:
         tag = normalize_tag(command.args.split()[0])
         link = await db.get_link(tag) if tag else None
-        allowed = link and (link.telegram_id == user.id or await _may_unlink_for(message, link.telegram_id))
-        removed = allowed and await db.delete_link(tag, link.telegram_id)
+        allowed = link and await _may_unlink(message, chat_settings, link, db)
+        # The owner may have proved the account while we were asking Telegram about the admin.
+        removed = allowed and await db.delete_link(
+            tag, link.telegram_id, even_verified=link.telegram_id == user.id
+        )
         text = t("unlink_done", tag=e(tag)) if removed else t("unlink_not_yours")
         await reply(message, text, chat_settings)
         return
@@ -176,7 +184,8 @@ async def cmd_notify(
     if not await db.user_started(user.id):
         # Reminders can't reach this player yet, so /notify means "turn on", never "off".
         if is_group(message):
-            await reply(message, t("notify_need_start"), chat_settings)
+            markup = private_button(t, await private_chat_url(message.bot))
+            await reply(message, t("notify_need_start"), chat_settings, reply_markup=markup)
             return
         await db.mark_user_started(user.id)
         text = t("notify_on")

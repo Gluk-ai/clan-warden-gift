@@ -7,6 +7,7 @@ middleware → filters → handler → database → reply.
 
 from __future__ import annotations
 
+import asyncio
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
@@ -18,13 +19,14 @@ from aiogram.methods import (
     DeleteMessage,
     EditMessageText,
     GetChatMember,
+    GetMe,
     SendChatAction,
     SendMessage,
     SendRichMessage,
 )
-from aiogram.types import ChatMemberAdministrator, ChatMemberLeft, ChatMemberMember, Message, Update, User
+from aiogram.types import ChatMemberAdministrator, ChatMemberMember, Message, Update, User
 
-from clanwarden.app import build_dispatcher
+from clanwarden.app import bootstrap_chat, build_dispatcher
 from clanwarden.bot.keyboards import MenuCb
 from clanwarden.coc.models import Clan, ClanMember, Player, PlayerClan, War
 from clanwarden.db import Database
@@ -33,7 +35,6 @@ from tests.factories import war_json
 
 BOT_USER = User(id=999, is_bot=True, first_name="Bot", username="cocwarbot")
 ADMIN_ID, PLAYER_ID, GROUP_ID = 1, 2, -1001
-OUTSIDER_ID = 404  # not in the group
 
 
 class FakeSession(BaseSession):
@@ -59,14 +60,14 @@ class FakeSession(BaseSession):
                     "text": self.text_of(method),
                 }
             )
+        if isinstance(method, GetMe):
+            return BOT_USER
         if isinstance(method, GetChatMember):
             if method.user_id == ADMIN_ID:
                 # model_construct: the set of required fields changes between Bot API versions.
                 return ChatMemberAdministrator.model_construct(
                     status="administrator", user=User(id=ADMIN_ID, is_bot=False, first_name="Admin")
                 )
-            if method.user_id == OUTSIDER_ID:
-                return ChatMemberLeft(user=User(id=OUTSIDER_ID, is_bot=False, first_name="Out"))
             return ChatMemberMember(user=User(id=method.user_id, is_bot=False, first_name="U"))
         if isinstance(method, (EditMessageText, AnswerCallbackQuery, SendChatAction, DeleteMessage)):
             return True
@@ -285,23 +286,104 @@ async def test_menu_and_settings_callbacks(env):
     assert (await db.get_chat(GROUP_ID)).remind_hours == 4
 
 
-async def test_admin_unlinks_only_members_of_the_group(env):
+async def test_admin_undoes_a_mistaken_link(env):
     feed, db, _ = env
     await db.set_chat_language(GROUP_ID, "en")
 
-    async def unlink(owner, by, chat_id=GROUP_ID):
-        await db.save_link("#2PP", owner, "Alice", False)
+    async def unlink(owner, by, chat_id=GROUP_ID, verified=False):
+        await db.save_link("#2PP", owner, "Alice", verified)
         out = (await feed(msg_update("/unlink #2PP", chat_id=chat_id, user_id=by)))[0]
         gone = await db.get_link("#2PP") is None
         assert ("unlinked." in out) is gone
         return gone
 
+    assert not await unlink(PLAYER_ID, by=ADMIN_ID)  # the group has no clan: anyone could make one
+    await db.set_chat_clan(GROUP_ID, "#OURS")
+    await db.add_chat_clan(GROUP_ID, "#RES")
     assert await unlink(PLAYER_ID, by=ADMIN_ID)
-    assert await unlink(PLAYER_ID, by=PLAYER_ID)
+    assert await unlink(PLAYER_ID, by=PLAYER_ID, verified=True)
+    assert not await unlink(PLAYER_ID, by=ADMIN_ID, verified=True)
     assert not await unlink(ADMIN_ID, by=PLAYER_ID)
     assert not await unlink(PLAYER_ID, by=ADMIN_ID, chat_id=ADMIN_ID)  # private chat
-    # Being an admin of one's own group gives no power over people who aren't in it.
-    assert not await unlink(OUTSIDER_ID, by=ADMIN_ID)
+
+    await db.save_link("#2PP", PLAYER_ID, "Alice", True)  # proved while we were checking the admin
+    assert not await db.delete_link("#2PP", PLAYER_ID, even_verified=False)
+    await db.set_chat_clan(-2002, "#OURS")  # connected by an older version: which one is the clan's?
+    assert not await unlink(PLAYER_ID, by=ADMIN_ID)
+
+
+async def test_other_groups_are_ignored_once_a_clan_is_connected(env):
+    feed, db, _ = env
+    other = -2002
+    assert await feed(msg_update("/menu", chat_id=other, user_id=ADMIN_ID))
+    # Two groups at the same moment: only one gets connected, and it may change its clan later.
+    assert await asyncio.gather(db.connect_clan(GROUP_ID, "#OLD"), db.connect_clan(other, "#OLD")) == [
+        True,
+        False,
+    ]
+    assert await db.connect_clan(GROUP_ID, "#OURS")
+    assert await feed(msg_update("/setclan #OURS", chat_id=other, user_id=ADMIN_ID)) == []
+    assert await feed(callback_update("m:war", chat_id=other, user_id=ADMIN_ID)) == []
+    assert [c.chat_id for c in await db.configured_chats()] == [GROUP_ID]
+    assert await feed(msg_update("/menu", chat_id=GROUP_ID, user_id=PLAYER_ID))
+
+    # The same group under a new id, as Telegram does when it becomes a supergroup.
+    await db.add_chat_clan(GROUP_ID, "#RES")
+    await db.add_kicked(GROUP_ID, "#2PP", "Bob", "")
+
+    async def service_message(chat_id, **fields):
+        update = msg_update("", chat_id=chat_id, user_id=ADMIN_ID)
+        moved = update.message.model_copy(update={"text": None, **fields})
+        await feed(update.model_copy(update={"message": moved}))
+
+    async def moved_to(chat_id):
+        assert {c.chat_id for c in await db.configured_chats()} == {chat_id}
+        return await db.reserve_clan_tag(chat_id) == "#RES" and "#2PP" in await db.kicked(chat_id)
+
+    # Either of Telegram's two messages is enough, and the second one changes nothing.
+    await service_message(other, migrate_from_chat_id=GROUP_ID)
+    assert await moved_to(other)
+    await service_message(GROUP_ID, migrate_to_chat_id=other)
+    assert await moved_to(other)
+    await service_message(other, migrate_to_chat_id=-3003)
+    assert await moved_to(-3003)
+
+    # A restart with the old id in the environment doesn't bring the old group back.
+    await bootstrap_chat(db, SimpleNamespace(bootstrap_chat_id=GROUP_ID, bootstrap_clan_tag="#OURS"))
+    assert await moved_to(-3003)
+
+
+async def test_setrules_without_text_keeps_the_rules(env):
+    feed, db, _ = env
+    await db.set_chat_language(GROUP_ID, "en")
+
+    async def setrules(text):
+        return (await feed(msg_update(f"/setrules{text}", chat_id=GROUP_ID, user_id=ADMIN_ID)))[0]
+
+    await setrules(" Mirror first")
+    out = await setrules("")
+    assert "Mirror first" in out and "/setrules -" in out
+    assert (await db.get_chat(GROUP_ID)).rules == "Mirror first"
+    assert "cleared" in await setrules(" -")
+    assert (await db.get_chat(GROUP_ID)).rules is None
+
+
+async def test_group_leads_to_the_private_chat_and_start_knows_the_account(env):
+    feed, db, session = env
+    await db.set_chat_language(GROUP_ID, "en")
+
+    def urls():
+        markup = getattr(session.calls[-1], "reply_markup", None)
+        return [b.url for row in markup.inline_keyboard for b in row if b.url] if markup else []
+
+    await feed(msg_update("/link #2PP", chat_id=GROUP_ID, user_id=PLAYER_ID))
+    assert urls() == ["https://t.me/cocwarbot?start=1"]
+    await feed(msg_update("/notify", chat_id=GROUP_ID, user_id=PLAYER_ID))
+    assert urls() == ["https://t.me/cocwarbot?start=1"]
+    out = await feed(msg_update("/start 1", chat_id=PLAYER_ID, user_id=PLAYER_ID))
+    assert "All set" in out[0] and "Bob" in out[0]
+    await feed(msg_update("/link #2PP", chat_id=GROUP_ID, user_id=PLAYER_ID))
+    assert urls() == []  # private reminders already work
 
 
 async def test_rules_command_and_button(env):

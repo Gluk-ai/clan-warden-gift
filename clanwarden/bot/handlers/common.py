@@ -14,6 +14,7 @@ from clanwarden.bot.helpers import is_admin, is_group, reply
 from clanwarden.bot.keyboards import LanguageCb, language_menu, main_menu
 from clanwarden.db import ChatSettings, Database
 from clanwarden.i18n import CATALOGS, LANGUAGE_NAMES, Translator
+from clanwarden.texts import e
 
 router = Router(name="common")
 
@@ -32,10 +33,14 @@ async def cmd_start(
     if message.from_user:
         # Telegram only lets a bot message a user first after they pressed /start.
         await db.mark_user_started(message.from_user.id)
+        if links := await db.user_links(message.from_user.id):
+            names = ", ".join(e(link.player_name or link.player_tag) for link in links)
+            await message.answer(t("start_linked", names=names), reply_markup=main_menu(t, False))
+            return
     await message.answer(t("help_private"), reply_markup=main_menu(t, False))
 
 
-@router.message(Command("info"))
+@router.message(Command("info", "help"))
 async def cmd_help(message: Message, t: Translator, chat_settings: ChatSettings | None) -> None:
     await reply(message, t("help_group"), chat_settings)
 
@@ -73,6 +78,8 @@ async def on_language(query: CallbackQuery, callback_data: LanguageCb, db: Datab
 @router.my_chat_member(ChatMemberUpdatedFilter(member_status_changed=JOIN_TRANSITION))
 async def on_added_to_group(event: ChatMemberUpdated, db: Database) -> None:
     if event.chat.type not in (ChatType.GROUP, ChatType.SUPERGROUP):
+        return
+    if not await db.serves_chat(event.chat.id):
         return
     chat = await db.ensure_chat(event.chat.id)
     key = "help_group" if chat.clan_tag else "group_welcome"  # already set up: nothing to ask admins for

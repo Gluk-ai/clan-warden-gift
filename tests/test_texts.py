@@ -207,6 +207,8 @@ def test_clan_stats_folds_uphill_attacks_one_line_per_player():
     assert "<b>Ann</b>: 20 → 12 (3⭐), 20 → 15 (3⭐), 20 → 10 (2⭐) +1<br>" in text
     assert "<b>&lt;Bob&gt;</b>: 9 → 6 (2⭐)</p>" in text
     assert "places up" not in _stats()
+    hard = _stats(attacks=[WarAttack("#1", "Ann", 10, 7, 2, 65, False)])
+    assert "places up" in hard and "below 70%" not in hard
 
 
 def test_clan_stats_sorts_attacks_by_quality():

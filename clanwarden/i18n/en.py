@@ -48,6 +48,7 @@ STRINGS: dict[str, str] = {
     "cwl_header": "🏆 <b>CWL</b> · season {season} · round {n}/{total}",
     "cwl_table_title": "📊 <b>CWL standings</b> · season {season}",
     "cwl_table_note": "<i>Stars include +10 for each war win. Destruction is the total over all wars.</i>",
+    "cwl_table_incomplete": "⚠️ Incomplete: wars not loaded: {n}. Places may change, try again later.",
     # --- accounts ---
     # --- help ---
     "help_group": (
@@ -187,7 +188,7 @@ STRINGS: dict[str, str] = {
     "link_status_linked": "linked",
     "link_dm_hint": "\n\n🔔 One step left: open me in private chat and press Start, so I can remind you personally.",
     "unlink_done": "🗑 <code>{tag}</code> unlinked.",
-    "unlink_not_yours": "That tag isn't linked to you. Somebody else's link can be removed by an admin of a group they are in.",
+    "unlink_not_yours": "That tag isn't linked to you. An admin can remove somebody else's link in the clan's group, unless it was verified with a token.",
     "no_links": "You don't have any linked accounts.",
     "unlink_choose": "Which account do you want to unlink?",
     "not_your_account": "That's not your account",
@@ -208,7 +209,10 @@ STRINGS: dict[str, str] = {
     "settopic_done": "✅ From now on I'll reply and post notifications only in this topic.",
     "unsettopic_done": "✅ I'll work in the whole chat now.",
     "rules_empty": "📌 No rules yet. A group admin can add them: <code>/setrules text</code>",
-    "rules_cleared": "Rules cleared.\nSet them: <code>/setrules First attack — mirror…</code> (multiple lines are fine)",
+    "btn_private": "🔔 Remind me personally",
+    "start_linked": "✅ All set! I'll remind you about attacks: <b>{names}</b>\n\nHave another account? Send me its tag. Turn reminders off: /notify",
+    "rules_usage": "Change: <code>/setrules new text</code> (multiple lines are fine)\nClear: <code>/setrules -</code>",
+    "rules_cleared": "Rules cleared.\nAdd new ones: <code>/setrules text</code>",
     "rules_too_long": "Too long — {n} characters max.",
     "rules_saved": "✅ Rules saved, I'll show them when a war starts:\n\n{rules}",
     "checklinks_title": "🔗 <b>Linked accounts · {clan}</b>",
@@ -263,7 +267,7 @@ STRINGS: dict[str, str] = {
     "cmd_settings": "Group settings",
     "warlog_title": "📜 <b>{clan}</b> · last wars: {n}",
     "warlog_empty": "📜 No past wars.",
-    "warlog_note": "<i>Who attacked how: /stats</i>",
+    "warlog_note": "<i>Who attacked how: the “📈 Stats” button in the menu</i>",
     # --- two clans, simpler player flow ---
     "clan_main": "🏰 <b>MAIN CLAN</b>",
     "clan_reserve": "🛡 <b>RESERVE CLAN</b>",

@@ -68,18 +68,18 @@ async def view_cwl_table(t: Translator, wars: WarService, clan_tag: str) -> str:
     result = await wars.cwl_standings(clan_tag)
     if not result:
         return t("not_in_cwl")
-    group, standings = result
-    return texts.cwl_table(t, group, standings, clan_tag)
+    group, standings, missing = result
+    return texts.cwl_table(t, group, standings, clan_tag, missing)
 
 
 PLAYER_STATS_WARS = 10
 CWL_SEASON_WARS = 50  # the season filter already narrows it down to at most 7 wars
-MISSED_WARS = 5  # the missed attacks table always covers the same number of last wars
+MISSED_WARS = 5  # the missed attacks table covers as many last wars, or the whole CWL season
 
 
-async def recent_attendance(db: Database, clan_tag: str) -> texts.Attendance:
+async def recent_attendance(db: Database, clan_tag: str, season: str | None = None) -> texts.Attendance:
     attendance = []
-    for war in await db.attendance(clan_tag, MISSED_WARS):
+    for war in await db.attendance(clan_tag, CWL_SEASON_WARS if season else MISSED_WARS, season):
         date = (
             datetime.fromisoformat(war.ended_at).astimezone(LOCAL_TZ).strftime("%d.%m")
             if war.ended_at
@@ -106,7 +106,7 @@ async def view_stats(
     if not record.wars:
         return t("stats_empty")
     players = await db.clan_player_stats(clan_tag, limit, cwl_season=season)
-    attendance = await recent_attendance(db, clan_tag)
+    attendance = await recent_attendance(db, clan_tag, season)
     attacks = await db.war_attacks(clan_tag, limit, cwl_season=season)
     places = await db.war_places(clan_tag, season)
     try:

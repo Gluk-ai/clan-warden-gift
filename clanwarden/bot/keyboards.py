@@ -88,7 +88,13 @@ def back_button(t: Translator, refresh_action: str | None = None) -> InlineKeybo
 
 
 def clan_buttons(
-    t: Translator, action: str, role: str | None, *, reserve: bool = True, period: str | None = None
+    t: Translator,
+    action: str,
+    role: str | None,
+    *,
+    reserve: bool = True,
+    period: str | None = None,
+    private_url: str | None = None,
 ) -> InlineKeyboardMarkup:
     """Under any clan answer: switch between the two clans. Pressing the current one refreshes it.
 
@@ -105,6 +111,8 @@ def clan_buttons(
     for name in ("main", "reserve") if reserve else ():
         mark = "• " if name == role else ""
         kb.button(text=mark + t(f"btn_{name}"), callback_data=MenuCb(action=f"{action}-{name}{suffix}"))
+    if private_url:
+        kb.button(text=t("btn_private"), url=private_url)
     kb.button(text=t("btn_menu"), callback_data=MenuCb(action="main"))
     kb.adjust(2)
     return kb.as_markup()
@@ -130,6 +138,10 @@ def settings_menu(t: Translator, chat: ChatSettings) -> InlineKeyboardMarkup:
         [InlineKeyboardButton(text=t("btn_menu"), callback_data=MenuCb(action="main").pack())],
     ]
     return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def private_button(t: Translator, url: str) -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=t("btn_private"), url=url)]])
 
 
 def language_menu() -> InlineKeyboardMarkup:

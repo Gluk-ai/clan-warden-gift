@@ -107,14 +107,19 @@ class CocClient:
 
     async def _request(self, method: str, path: str, json: dict | None = None) -> Any:
         url = self._base_url + path
-        async with self._get_session().request(method, url, json=json) as resp:
-            try:
-                payload = await resp.json(content_type=None)
-            except (aiohttp.ContentTypeError, ValueError):
-                payload = {}
-            if resp.status != 200:
-                raise _error_for(resp.status, payload if isinstance(payload, dict) else {})
-            return payload
+        try:
+            async with self._get_session().request(method, url, json=json) as resp:
+                try:
+                    payload = await resp.json(content_type=None)
+                except (aiohttp.ContentTypeError, ValueError):
+                    payload = None
+                if resp.status != 200:
+                    raise _error_for(resp.status, payload if isinstance(payload, dict) else {})
+        except (aiohttp.ClientError, TimeoutError) as exc:
+            raise CocApiError(0, "network", str(exc) or type(exc).__name__) from exc
+        if not isinstance(payload, dict):  # an empty answer would look like "no war"
+            raise CocApiError(200, "badResponse")
+        return payload
 
     async def _get(self, path: str, *, ttl: float | None = None) -> Any:
         ttl = self._cache_ttl if ttl is None else ttl
