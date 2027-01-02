@@ -19,7 +19,7 @@ from aiogram.filters import Command, CommandObject
 from aiogram.types import CallbackQuery, Message
 
 from clanwarden import texts
-from clanwarden.bot.helpers import api_error_key, is_group, reply
+from clanwarden.bot.helpers import api_error_key, is_admin, is_group, reply
 from clanwarden.bot.keyboards import TimezoneCb, UnlinkCb, timezone_menu, unlink_menu
 from clanwarden.coc.client import CocApiError, CocClient, NotFound
 from clanwarden.coc.tags import normalize_tag
@@ -118,6 +118,18 @@ async def cmd_link(
     await reply(message, text, chat_settings)
 
 
+async def _may_unlink_for(message: Message, owner_id: int) -> bool:
+    """A group admin may undo a mistaken link, but only of somebody in that group:
+    anyone can make a group of their own and be an admin there."""
+    if not is_group(message) or not await is_admin(message.bot, message, message.from_user):
+        return False
+    try:
+        member = await message.bot.get_chat_member(message.chat.id, owner_id)
+    except TelegramAPIError:
+        return False
+    return member.status not in ("left", "kicked") and getattr(member, "is_member", True)
+
+
 @router.message(Command("unlink"))
 async def cmd_unlink(
     message: Message, command: CommandObject, t: Translator, chat_settings: ChatSettings | None, db: Database
@@ -127,7 +139,9 @@ async def cmd_unlink(
         return
     if command.args:
         tag = normalize_tag(command.args.split()[0])
-        removed = bool(tag) and await db.delete_link(tag, user.id)
+        link = await db.get_link(tag) if tag else None
+        allowed = link and (link.telegram_id == user.id or await _may_unlink_for(message, link.telegram_id))
+        removed = allowed and await db.delete_link(tag, link.telegram_id)
         text = t("unlink_done", tag=e(tag)) if removed else t("unlink_not_yours")
         await reply(message, text, chat_settings)
         return

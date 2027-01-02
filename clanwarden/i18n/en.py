@@ -93,6 +93,7 @@ STRINGS: dict[str, str] = {
         "/settings — settings on buttons\n"
         "/kick — add a player to the blacklist (it explains how)\n"
         "/kicked — the blacklist\n"
+        "<code>/unlink #TAG</code> — undo somebody's mistaken link\n"
         "<code>/setrules text</code> — clan rules shown when a war starts\n"
         "<code>/setclan #TAG</code> — connect a clan\n"
         "/settopic — post only in this topic, /unsettopic — in the whole group\n"
@@ -186,7 +187,7 @@ STRINGS: dict[str, str] = {
     "link_status_linked": "linked",
     "link_dm_hint": "\n\n🔔 One step left: open me in private chat and press Start, so I can remind you personally.",
     "unlink_done": "🗑 <code>{tag}</code> unlinked.",
-    "unlink_not_yours": "That tag isn't linked to you.",
+    "unlink_not_yours": "That tag isn't linked to you. Somebody else's link can be removed by an admin of a group they are in.",
     "no_links": "You don't have any linked accounts.",
     "unlink_choose": "Which account do you want to unlink?",
     "not_your_account": "That's not your account",

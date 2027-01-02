@@ -108,7 +108,7 @@ For a long-running setup, wrap it in a systemd service.
 | `/stats` | anywhere | player stats of the last war, with a button for the last 10; `/stats 20`, `/stats cwl` (current CWL season), `/stats #TAG` (one player) |
 | `/checklinks` | anywhere | who has linked an account and who hasn't; tap a tag to copy it |
 | `/link #TAG [TOKEN]` | anywhere | link an account (with a token, verified) |
-| `/unlink [#TAG]` | anywhere | unlink an account |
+| `/unlink [#TAG]` | anywhere | unlink an account; a group admin can unlink a group member's tag |
 | `/notify` | anywhere | personal reminders on/off |
 | `/timezone` | anywhere | your own time zone for personal reminders, on buttons with the difference from Kyiv (default); any other city: `/timezone Tokyo` |
 | `/language` | anywhere | bot language (for a group: admins only) |
@@ -287,7 +287,7 @@ python -m clanwarden
 | `/stats` | везде | статистика игроков за последнюю войну, кнопкой — за 10; `/stats 20`, `/stats cwl` (текущий сезон ЛВК), `/stats #ТЕГ` (один игрок) |
 | `/checklinks` | везде | кто привязал аккаунт, а кто нет; тег копируется нажатием |
 | `/link #ТЕГ [ТОКЕН]` | везде | привязать аккаунт (с токеном — подтверждённо) |
-| `/unlink [#ТЕГ]` | везде | отвязать аккаунт |
+| `/unlink [#ТЕГ]` | везде | отвязать аккаунт; админ группы может отвязать тег её участника |
 | `/notify` | везде | личные напоминания вкл/выкл |
 | `/timezone` | везде | свой часовой пояс для личных напоминаний кнопками, с разницей от Киева (он по умолчанию); любой другой город: `/timezone Tokyo` |
 | `/language` | везде | язык бота (в группе — только админы) |
