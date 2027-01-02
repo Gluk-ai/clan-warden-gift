@@ -156,6 +156,8 @@ class Notifier:
         for war in await self.db.unfinished_wars(clan_tag):
             if war.key in current or not war.end or not timedelta(0) < now - war.end < FORGET_AFTER:
                 continue
+            if any([LOST in await self.db.sent_events(chat.chat_id, war.key) for chat in chats]):
+                continue  # the group already knows that this war is out of the stats
             try:
                 final = await self.wars.final_result(war)
             except (NotFound, AccessDenied):  # the opponent's war log may be private

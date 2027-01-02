@@ -423,6 +423,9 @@ class Database:
         cur = await self.conn.execute(
             "DELETE FROM kicked WHERE chat_id = ? AND player_tag = ?", (chat_id, tag)
         )
+        await self.conn.execute(
+            "DELETE FROM sent_events WHERE target_id = ? AND war_key = ? AND event = ?", (chat_id, AWAY, tag)
+        )
         await self.conn.commit()
         return cur.rowcount > 0
 
@@ -682,7 +685,7 @@ class Database:
         since = (datetime.now(UTC) - timedelta(days=5)).isoformat()
         async with self.conn.execute(
             """SELECT war_key, body FROM war_snapshots
-               WHERE clan_tag = ? AND state != 'warEnded' AND fetched_at > ?""",
+               WHERE clan_tag = ? AND state != 'warEnded' AND fetched_at > ? AND json_valid(body)""",
             (clan_tag, since),
         ) as cur:
             rows = await cur.fetchall()

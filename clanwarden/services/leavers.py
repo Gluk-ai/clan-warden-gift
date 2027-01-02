@@ -110,7 +110,8 @@ class Leavers:
         if not complete:
             return  # without every list a move between the clans looks like leaving
         for tag in kicked.keys() - present - away:
-            await self.db.mark_sent(chat.chat_id, AWAY, tag)
+            if now - self._gone.setdefault((chat.chat_id, tag), now) >= GRACE:
+                await self.db.mark_sent(chat.chat_id, AWAY, tag)
         for tag, (name, missed, weak) in (await bad_players(self.db, clans)).items():
             if tag in present:
                 continue
