@@ -17,6 +17,11 @@ class MenuCb(CallbackData, prefix="m"):
     action: str
 
 
+class MergeHintCb(CallbackData, prefix="ah"):
+    entry: int
+    uid: int
+
+
 class SettingsCb(CallbackData, prefix="s"):
     action: str
 
@@ -174,8 +179,8 @@ def settings_menu(t: Translator, chat: ChatSettings) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-def private_button(t: Translator, url: str) -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=t("btn_private"), url=url)]])
+def private_button(t: Translator, url: str, label: str = "btn_private") -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text=t(label), url=url)]])
 
 
 def language_menu() -> InlineKeyboardMarkup:

@@ -5,10 +5,16 @@ from __future__ import annotations
 import contextlib
 from datetime import UTC, datetime
 
-from aiogram import Router
-from aiogram.exceptions import TelegramBadRequest
+from aiogram import F, Router
+from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
 from aiogram.filters import Command, CommandObject
-from aiogram.types import CallbackQuery, ChatMemberUpdated, Message
+from aiogram.types import (
+    CallbackQuery,
+    ChatMemberUpdated,
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+    Message,
+)
 
 from clanwarden import texts
 from clanwarden.bot import views
@@ -18,6 +24,7 @@ from clanwarden.bot.helpers import api_error_key, group_clans, is_admin, is_grou
 from clanwarden.bot.keyboards import (
     AUTODELETE_CYCLE,
     REMIND_HOURS_CYCLE,
+    MergeHintCb,
     SettingsCb,
     back_button,
     language_menu,
@@ -146,6 +153,88 @@ async def record_member(event: ChatMemberUpdated, db: Database) -> None:
     chat = await db.get_chat(event.chat.id)
     if chat and chat.clan_tag and not member.user.is_bot and await db.serves_chat(chat.chat_id):
         await db.observe_member(chat.chat_id, member.user.id, present(member))
+
+
+@router.message(Command("rollcall"))
+async def rollcall(message: Message, t: Translator, chat_settings: ChatSettings | None) -> None:
+    if not await ensure_admin(message, t, chat_settings):
+        return
+    if not chat_settings.clan_tag:
+        await reply(message, t("err_no_clan"), chat_settings)
+        return
+    button = InlineKeyboardButton(text=t("roll_button"), callback_data="roll")
+    await message.answer(t("roll_prompt"), reply_markup=InlineKeyboardMarkup(inline_keyboard=[[button]]))
+
+
+@router.callback_query(F.data == "roll")
+async def check_in(query: CallbackQuery, t: Translator, chat_settings: ChatSettings | None) -> None:
+    # Group middleware records the sender before dispatching the callback.
+    await query.answer(t("roll_done" if chat_settings and chat_settings.clan_tag else "err_no_clan"))
+
+
+@router.message(F.chat.type == "private", Command("auditadd", "auditdrop"))
+async def edit_hints(
+    message: Message,
+    command: CommandObject,
+    db: Database,
+    t: Translator,
+    private_group: ChatSettings | None = None,
+) -> None:
+    if not private_group or not await is_admin(message.bot, private_group.chat_id, message.from_user):
+        await message.answer(t("admins_only"))
+        return
+    chat_id = private_group.chat_id
+    args = (command.args or "").strip()
+    if command.command == "auditdrop":
+        if args.isdecimal() and len(args) <= 12 and await db.resolve_hint(chat_id, int(args), None):
+            await message.answer(t("hint_removed"))
+        else:
+            await message.answer(t("hint_usage"))
+        return
+    entries = []
+    for line in args.splitlines():
+        if not line.strip():
+            continue
+        parts = [part.strip() for part in line.split("|")]
+        if len(parts) != 2 or not all(0 < len(part) <= 64 for part in parts):
+            await message.answer(t("hint_usage"))
+            return
+        entries.append((parts[0], parts[1]))
+    if not entries:
+        await message.answer(t("hint_usage"))
+        return
+    await message.answer(t("hint_added", n=await db.add_hints(chat_id, entries)))
+
+
+@router.callback_query(MergeHintCb.filter())
+async def merge_hint(
+    query: CallbackQuery,
+    callback_data: MergeHintCb,
+    t: Translator,
+    db: Database,
+    private_group: ChatSettings | None = None,
+) -> None:
+    if not private_group or not await is_admin(query.bot, private_group.chat_id, query.from_user):
+        await query.answer(t("settings_admins_only"), show_alert=True)
+        return
+    chat_id = private_group.chat_id
+    uid = callback_data.uid
+    if uid not in await db.audit_ids(chat_id):
+        await query.answer(t("hint_stale"), show_alert=True)
+        return
+    try:
+        member = await query.bot.get_chat_member(chat_id, uid)
+    except TelegramAPIError:
+        await query.answer(t("hint_stale"), show_alert=True)
+        return
+    if (
+        member.user.is_bot
+        or not present(member)
+        or not await db.resolve_hint(chat_id, callback_data.entry, uid)
+    ):
+        await query.answer(t("hint_stale"), show_alert=True)
+        return
+    await query.answer(t("hint_merged"), show_alert=True)
 
 
 @router.message(Command("audit"))

@@ -381,6 +381,10 @@ async def test_group_leads_to_the_private_chat_and_start_knows_the_account(env):
         markup = getattr(session.calls[-1], "reply_markup", None)
         return [b.url for row in markup.inline_keyboard for b in row if b.url] if markup else []
 
+    out = await feed(msg_update("/link@cocwarbot", chat_id=GROUP_ID, user_id=PLAYER_ID))
+    assert "/checklinks" in out[0] and "Start" in out[0] and "/link #TAG" not in out[0]
+    assert "Message the bot" in session.calls[-1].reply_markup.inline_keyboard[0][0].text
+    assert urls() == ["https://t.me/cocwarbot?start=1"]
     await feed(msg_update("/link #2PP", chat_id=GROUP_ID, user_id=PLAYER_ID))
     assert urls() == ["https://t.me/cocwarbot?start=1"]
     await feed(msg_update("/notify", chat_id=GROUP_ID, user_id=PLAYER_ID))

@@ -67,7 +67,11 @@ async def cmd_link(
     # In private chat the tag alone is enough, without the command.
     parts = ((command.args if command else message.text) or "").split()
     if not parts:
-        await reply(message, t("link_usage"), chat_settings)
+        if is_group(message):
+            markup = private_button(t, await private_chat_url(message.bot), "btn_message_bot")
+            await reply(message, t("link_group_usage"), chat_settings, reply_markup=markup)
+        else:
+            await reply(message, t("link_usage"), chat_settings)
         return
 
     tag = normalize_tag(parts[0])
