@@ -308,19 +308,22 @@ def cwl_table(t: Translator, group: CwlGroup, standings: list[CwlStanding], our_
 # --- links ---
 
 
-def links_page(t: Translator, clan_name: str, missing: list[tuple[str, str]], total: int) -> str:
-    title = t("checklinks_title", clan=e(clan_name))
-    count = t("checklinks_count", linked=total - len(missing), total=total)
-    if not missing:
-        return f"<p>{title}<br>{count}<br>{t('checklinks_all')}</p>"
-    table = grid(
-        [t("checklinks_missing"), t("col_tag")],
-        [[clean_name(name), copy_button(tag)] for name, tag in missing],
-        left=0,
-        top=MISSED_TOP,
-        more=t("stats_more", n=len(missing) - MISSED_TOP),
-    )
-    return f"<p>{title}<br>{count}</p>{table}<footer>{t('checklinks_hint')}</footer>"
+def links_page(t: Translator, clan_name: str, members: list[tuple[str, str]], linked: Collection[str]) -> str:
+    """Who hasn't linked an account, and the whole clan folded below; members are (name, tag)."""
+    heads = [t("stats_col_player"), t("col_tag")]
+    missing = [[clean_name(name), copy_button(tag)] for name, tag in members if tag not in linked]
+    everyone = [
+        [f"{'✅' if tag in linked else '❌'} {clean_name(name)}", copy_button(tag)] for name, tag in members
+    ]
+    title = t("checklinks_title", n=len(missing))
+    count = t("checklinks_count", clan=e(clan_name), linked=len(members) - len(missing), total=len(members))
+    if missing:
+        more = t("stats_more", n=len(missing) - MISSED_TOP)
+        body = f"<p>{title}<br>{count}</p>{grid(heads, missing, left=0, top=MISSED_TOP, more=more)}"
+    else:
+        body = f"<p>{t('checklinks_all')}<br>{count}</p>"
+    everyone_table = fold(t("checklinks_everyone", n=len(members)), grid(heads, everyone, left=0))
+    return f"{body}{everyone_table}<footer>{t('checklinks_hint')}</footer>"
 
 
 # --- time zone ---

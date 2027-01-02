@@ -152,8 +152,11 @@ async def test_checklinks_switches_clans_by_button(two_clans):
         callback_update("m:checklinks-main", chat_id=GROUP_ID, user_id=ADMIN_ID),
     ):
         out = (await feed(update))[0]
-        assert "MAIN CLAN" in out and "Linked: 1 of 2" in out and ">Bob</td>" in out and "Alice" not in out
-        assert '<tg-button type="copy_text" text="#P2">#P2</tg-button></td>' in out
+        assert "MAIN CLAN" in out and "linked 1 of 2" in out and "not linked: 1</b>" in out
+        missing, everyone = out.split("All accounts: 2")
+        assert ">Bob</td>" in missing and "Alice" not in missing
+        assert ">✅ Alice</td>" in everyone and ">❌ Bob</td>" in everyone
+        assert '<tg-button type="copy_text" text="#P2">#P2</tg-button></td>' in missing
     button = "m:checklinks-reserve"
     assert "RESERVE CLAN" in (await feed(callback_update(button, chat_id=GROUP_ID, user_id=ADMIN_ID)))[0]
     assert (
@@ -166,7 +169,7 @@ async def test_checklinks_switches_clans_by_button(two_clans):
 
     await db.save_link("#P2", PLAYER_ID, "Bob", False)
     out = (await feed(msg_update("/checklinks", chat_id=GROUP_ID, user_id=ADMIN_ID)))[0]
-    assert "Every member has linked" in out and "<table" not in out
+    assert "Every member has linked" in out and ">✅ Bob</td>" in out and "❌" not in out
 
 
 async def test_player_sets_their_time_zone(two_clans):
