@@ -60,25 +60,41 @@ STRINGS: dict[str, str] = {
         "2. Send your in-game tag (it's under your name in the profile).\n"
         "Done!\n"
         "\n"
-        "⚔️ <b>Commands</b>\n"
-        "/war — current war; buttons under the answer switch between main and reserve\n"
+        "⚔️ <b>War</b>\n"
+        "/war — current war\n"
         "/missed — who hasn't attacked yet\n"
-        "/stats — player stats\n"
+        "\n"
+        "🏆 <b>CWL</b>\n"
+        "/lvk — current round\n"
+        "/lvktab — group standings\n"
+        "\n"
+        "📈 <b>Stats</b>\n"
+        "/stats — the last war or 10 wars\n"
         "/warlog — results of past wars\n"
-        "/lvk — CWL round, /lvktab — CWL standings\n"
-        "/notify — turn personal reminders off or on\n"
-        "<code>/timezone Toronto</code> — your time zone for personal reminders\n"
+        "\n"
+        "Buttons under an answer switch between the main and reserve clans.\n"
+        "\n"
+        "👤 <b>Your settings</b>\n"
+        "<code>/link #TAG</code> — link an account\n"
+        "/unlink — your accounts, unlink\n"
+        "/notify — personal reminders: off or on\n"
+        "/timezone — your time zone, if you are not in Ukraine\n"
         "/language — bot language\n"
         "\n"
-        "Use the Main and Reserve buttons under an answer to switch clans.\n"
-        "\n"
-        "🤖 <b>The bot posts to the group itself</b> when an opponent is found, the war starts, it's time to finish attacks, and the war ends. No attack reminders from 22:00 to 08:00 Kyiv time.\n"
+        "🤖 <b>The bot posts to the group itself</b> when:\n"
+        "• an opponent is found\n"
+        "• the war starts\n"
+        "• it's time to finish attacks (except 22:00–08:00 Kyiv time)\n"
+        "• the war ends\n"
         "\n"
         "🔧 <b>Admins</b>\n"
         "/settings — settings on buttons\n"
+        "/checklinks — who hasn't linked an account (reserve: <code>/checklinks rezerv</code>)\n"
+        "<code>/kick name reason</code> — add to the blacklist\n"
+        "/kicked — the blacklist\n"
         "<code>/setrules text</code> — clan rules shown when a war starts\n"
-        "/checklinks — who hasn't linked an account (reserve clan: <code>/checklinks rezerv</code>)\n"
-        "<code>/kick name reason</code> — remember a kicked player, /kicked — the list\n"
+        "<code>/setclan #TAG</code> — connect a clan\n"
+        "/settopic — post only in this topic, /unsettopic — in the whole group\n"
         "\n"
         "<i>This material is unofficial and is not endorsed by Supercell. For more information see Supercell's Fan Content Policy: www.supercell.com/fan-content-policy</i>"
     ),
@@ -258,9 +274,21 @@ STRINGS: dict[str, str] = {
     "err_bad_player_tag": "I didn't get that. Examples:\n<code>/stats</code> — main clan\n<code>/stats rezerv</code> — reserve clan\n<code>/stats 10</code> — the last 10 wars\n<code>/stats #TAG</code> — one player",
     "cmd_war": "War: main and reserve clans",
     "backup_caption": "💾 Bot database backup, {date}. Keep this file: players' links can be restored from it. Don't forward it, it contains players' Telegram IDs.",
-    "timezone_set": "✅ Your time zone: <b>{zone}</b>, it's {time} for you now.\nNo personal reminders from 22:00 to 08:00 your time. The group stays on Kyiv time.",
-    "timezone_current": "🕒 Your time zone: <b>{zone}</b>, it's {time} now.\nChange it: <code>/timezone Toronto</code>",
-    "timezone_unknown": "I don't know that city. Send the nearest big city in English, for example <code>/timezone Toronto</code> or <code>/timezone Warsaw</code>.",
+    "timezone_set": "✅ Your time: <b>{zone}</b>, it's {time} now ({kyiv}).\nNo personal reminders from 22:00 to 08:00 your time. The group stays on Kyiv time.",
+    "timezone_current": "🕒 Your time: <b>{zone}</b>, it's {time} now ({kyiv}).\n\nNo personal reminders from 22:00 to 08:00 your time. The group stays on Kyiv time.\n\nChoose where you live. The number is the difference from Kyiv in hours. Not on the list? Send a big city: <code>/timezone Tokyo</code>",
+    "timezone_unknown": "I don't know that city. Use a button or send the nearest big city: <code>/timezone Tokyo</code>",
+    "timezone_saved": "✅ {zone}\nIt's {time} for you now ({kyiv})",
+    "tz_same": "same as Kyiv",
+    "tz_difference": "{n} h from Kyiv",
+    "btn_timezone": "🕒 Time zone",
+    "tz_kyiv": "🇺🇦 Kyiv",
+    "tz_europe": "🇪🇺 Europe: Warsaw, Prague, Berlin",
+    "tz_london": "🇬🇧 London",
+    "tz_toronto": "🇨🇦 Toronto, New York",
+    "tz_chicago": "🇺🇸 Chicago",
+    "tz_edmonton": "🇨🇦 Calgary, Edmonton",
+    "tz_vancouver": "🇨🇦 Vancouver",
+    "tz_los_angeles": "🇺🇸 Los Angeles",
     # --- kicked players ---
     "kicked_in_war": "⛔ <b>Kicked before, now in this war:</b> {names}",
     "kicked_next_round": "⛔ <b>Kicked before, now in the next CWL round:</b> {names}",

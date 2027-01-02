@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import logging
+from datetime import UTC, datetime
 
 from aiogram import Router
 from aiogram.exceptions import TelegramBadRequest
@@ -22,11 +23,19 @@ from clanwarden.bot.helpers import (
     resolve_clan,
     rich,
 )
-from clanwarden.bot.keyboards import MenuCb, back_button, clan_buttons, main_menu, settings_menu
+from clanwarden.bot.keyboards import (
+    MenuCb,
+    back_button,
+    clan_buttons,
+    main_menu,
+    settings_menu,
+    timezone_menu,
+)
 from clanwarden.coc.client import CocApiError, CocClient
 from clanwarden.coc.tags import normalize_tag
 from clanwarden.db import ChatSettings, Database
 from clanwarden.i18n import Translator
+from clanwarden.services.notifications import LOCAL_TZ
 from clanwarden.services.wars import WarService
 
 log = logging.getLogger(__name__)
@@ -184,6 +193,9 @@ async def on_menu(
         text, markup = t("menu_prompt"), main_menu(t, group)
     elif action == "help":
         text, markup = t("help_group"), back_button(t)
+    elif action == "timezone":
+        zone, now = await db.user_timezone(query.from_user.id) or LOCAL_TZ.key, datetime.now(UTC)
+        text, markup = texts.timezone_page(t, zone, now), timezone_menu(t, zone, now)
     elif action == "settings":
         if not group or not chat_settings:
             await query.answer()

@@ -152,7 +152,24 @@ async def test_checklinks_for_the_reserve(two_clans):
 
 async def test_player_sets_their_time_zone(two_clans):
     feed, db = two_clans
-    assert "Europe/Kyiv" in (await feed(private("/timezone")))[0]
-    assert "America/Toronto" in (await feed(private("/timezone Toronto")))[0]
-    assert "Toronto" in (await feed(private("/timezone nowhere")))[0]  # an example, nothing saved
+    assert "Kyiv</b>" in (await feed(private("/timezone")))[0]
+    assert "Kyiv</b>" in (await feed(callback_update("m:timezone", chat_id=PLAYER_ID, user_id=PLAYER_ID)))[0]
+    assert "Toronto, New York</b>" in (await feed(private("/timezone Toronto")))[0]
+    assert "don't know that city" in (await feed(private("/timezone nowhere")))[0]
     assert await db.user_timezone(PLAYER_ID) == "America/Toronto"
+    assert "Tokyo</b>" in (await feed(private("/timezone tokyo")))[0]
+
+    out = await feed(callback_update("tz:Europe/Warsaw", chat_id=PLAYER_ID, user_id=PLAYER_ID))
+    assert "Warsaw" in out[0] and await db.user_timezone(PLAYER_ID) == "Europe/Warsaw"
+    # In a group everybody sets their own zone; the message of the one who asked stays as it is.
+    assert await feed(callback_update("tz:Europe/London", chat_id=GROUP_ID, user_id=ADMIN_ID)) == []
+    assert await db.user_timezone(ADMIN_ID) == "Europe/London"
+    assert await db.user_timezone(PLAYER_ID) == "Europe/Warsaw"
+    await feed(callback_update("tz:Mars/Base", chat_id=PLAYER_ID, user_id=PLAYER_ID))
+    assert await db.user_timezone(PLAYER_ID) == "Europe/Warsaw"
+
+
+def test_help_describes_every_listed_command():
+    for language, catalog in CATALOGS.items():
+        for name in {*ADMIN_COMMANDS, *PRIVATE_COMMANDS} - {"info"}:
+            assert f"/{name}" in catalog["help_group"], (language, name)

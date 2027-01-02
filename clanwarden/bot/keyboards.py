@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+from datetime import datetime
+
 from aiogram.filters.callback_data import CallbackData
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 from aiogram.utils.keyboard import InlineKeyboardBuilder
 
 from clanwarden.db import ChatSettings
 from clanwarden.i18n import LANGUAGE_NAMES, Translator
+from clanwarden.services.notifications import ZONES, kyiv_difference
 
 
 class MenuCb(CallbackData, prefix="m"):
@@ -36,6 +39,10 @@ class LeftCb(CallbackData, prefix="kl"):
     weak: int
 
 
+class TimezoneCb(CallbackData, prefix="tz"):
+    zone: str
+
+
 class LanguageCb(CallbackData, prefix="l"):
     code: str
 
@@ -62,6 +69,8 @@ def main_menu(t: Translator, is_group: bool) -> InlineKeyboardMarkup:
     kb.button(text=t("btn_cwl_table"), callback_data=MenuCb(action="lvktab"))
     if is_group:
         kb.button(text=t("btn_settings"), callback_data=MenuCb(action="settings"))
+    else:
+        kb.button(text=t("btn_timezone"), callback_data=MenuCb(action="timezone"))
     kb.button(text=t("btn_help"), callback_data=MenuCb(action="help"))
     kb.adjust(2)
     return kb.as_markup()
@@ -126,6 +135,18 @@ def language_menu() -> InlineKeyboardMarkup:
     for code, name in LANGUAGE_NAMES.items():
         kb.button(text=name, callback_data=LanguageCb(code=code))
     kb.adjust(2)
+    return kb.as_markup()
+
+
+def timezone_menu(t: Translator, current: str, now: datetime) -> InlineKeyboardMarkup:
+    kb = InlineKeyboardBuilder()
+    for zone, key in ZONES.items():
+        mark = "• " if zone == current else ""
+        difference = kyiv_difference(zone, now)
+        label = f"{mark}{t(key)}" + (f" · {difference}" if difference else "")
+        kb.button(text=label, callback_data=TimezoneCb(zone=zone))
+    kb.button(text=t("btn_menu"), callback_data=MenuCb(action="main"))
+    kb.adjust(1)
     return kb.as_markup()
 
 
