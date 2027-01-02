@@ -30,7 +30,7 @@ def test_warlog_shows_totals_per_war():
     out = asyncio.run(views.view_warlog(Translator("en"), coc, "#OURS", 5))
     assert ">30.12</td>" in out
     assert ">🏆 HAN.TAG...CLAN</td>" in out
-    assert ">70:65</td>" in out and ">88:80%</td>" in out
+    assert ">70:65</td>" in out and ">88.5:80.0%</td>" in out
 
 
 def test_warlog_cwl_season_has_no_opponent():

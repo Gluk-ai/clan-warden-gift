@@ -87,17 +87,19 @@ async def render(
             return await views.view_player_stats(t, db, tag), None
 
         clan_tag = await clan_from_arg(" ".join(words) or None, chat=chat, user_id=user_id, db=db, coc=coc)
+        # Marks are for the group that made the list, not for anyone who writes to the bot.
+        kicked = await db.kicked(chat.chat_id) if chat else {}
         if action == "war":
-            text = await views.view_war(t, wars, clan_tag)
+            text = await views.view_war(t, wars, clan_tag, kicked)
         elif action == "missed":
-            text = await views.view_missed(t, wars, clan_tag)
+            text = await views.view_missed(t, wars, clan_tag, kicked)
         elif action == "lvk":
-            text = await views.view_cwl(t, wars, clan_tag)
+            text = await views.view_cwl(t, wars, clan_tag, kicked)
         elif action == "lvktab":
             text = await views.view_cwl_table(t, wars, clan_tag)
         elif action == "stats":
             args = ["cwl" if o in CWL_WORDS else o for o in options]
-            text = await views.view_stats(t, db, coc, clan_tag, args)
+            text = await views.view_stats(t, db, coc, clan_tag, args, kicked)
         elif action == "warlog":
             limit = next((max(1, min(int(o), MAX_WARLOG)) for o in options if o.isdecimal()), DEFAULT_WARLOG)
             text = await views.view_warlog(t, coc, clan_tag, limit)

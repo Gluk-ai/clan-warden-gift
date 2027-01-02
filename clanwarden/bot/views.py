@@ -6,6 +6,7 @@ button. Both entry points call the functions below, so the logic isn't duplicate
 
 from __future__ import annotations
 
+from collections.abc import Collection
 from datetime import UTC, datetime
 
 from clanwarden import texts
@@ -21,28 +22,28 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
-async def view_war(t: Translator, wars: WarService, clan_tag: str) -> str:
+async def view_war(t: Translator, wars: WarService, clan_tag: str, kicked: Collection[str] = ()) -> str:
     cwl = await wars.current_cwl(clan_tag)
     if cwl and cwl.war.state.is_active:
-        return texts.cwl_round(t, cwl, _now())
+        return texts.cwl_round(t, cwl, _now(), kicked)
     if war := await wars.regular_war(clan_tag):
-        return texts.war_page(t, war, _now())
+        return texts.war_page(t, war, _now(), kicked=kicked)
     if cwl:
-        return texts.cwl_round(t, cwl, _now())
+        return texts.cwl_round(t, cwl, _now(), kicked)
     return t("not_in_war_long")
 
 
-async def view_missed(t: Translator, wars: WarService, clan_tag: str) -> str:
+async def view_missed(t: Translator, wars: WarService, clan_tag: str, kicked: Collection[str] = ()) -> str:
     war = await wars.war_for_display(clan_tag)
     if not war:
         return t("not_in_war")
     # No pings for an on-demand command — mentions belong in the scheduled reminder.
-    return texts.missed_report(t, war, _now())
+    return texts.missed_report(t, war, _now(), kicked)
 
 
-async def view_cwl(t: Translator, wars: WarService, clan_tag: str) -> str:
+async def view_cwl(t: Translator, wars: WarService, clan_tag: str, kicked: Collection[str] = ()) -> str:
     rnd = await wars.current_cwl(clan_tag)
-    return texts.cwl_round(t, rnd, _now()) if rnd else t("not_in_cwl")
+    return texts.cwl_round(t, rnd, _now(), kicked) if rnd else t("not_in_cwl")
 
 
 async def view_cwl_table(t: Translator, wars: WarService, clan_tag: str) -> str:
@@ -58,7 +59,21 @@ MAX_STATS_WARS = 50
 MISSED_WARS = 5  # the missed attacks table always covers the same number of last wars
 
 
-async def view_stats(t: Translator, db: Database, coc: CocClient, clan_tag: str, args: list[str]) -> str:
+async def recent_attendance(db: Database, clan_tag: str) -> texts.Attendance:
+    attendance = []
+    for war in await db.attendance(clan_tag, MISSED_WARS):
+        date = (
+            datetime.fromisoformat(war.ended_at).astimezone(LOCAL_TZ).strftime("%d.%m")
+            if war.ended_at
+            else "?"
+        )
+        attendance.append((date, war.members))
+    return attendance
+
+
+async def view_stats(
+    t: Translator, db: Database, coc: CocClient, clan_tag: str, args: list[str], kicked: Collection[str] = ()
+) -> str:
     """Clan stats: `/stats`, `/stats 20` (number of wars), `/stats cwl` (current CWL season)."""
     limit = DEFAULT_STATS_WARS
     for arg in args:
@@ -76,20 +91,13 @@ async def view_stats(t: Translator, db: Database, coc: CocClient, clan_tag: str,
     if not record.wars:
         return t("stats_empty")
     players = await db.clan_player_stats(clan_tag, limit, cwl_season=season)
-    attendance = []
-    for war in await db.attendance(clan_tag, MISSED_WARS):
-        date = (
-            datetime.fromisoformat(war.ended_at).astimezone(LOCAL_TZ).strftime("%d.%m")
-            if war.ended_at
-            else "?"
-        )
-        attendance.append((date, war.members))
+    attendance = await recent_attendance(db, clan_tag)
     attacks = await db.war_attacks(clan_tag, limit, cwl_season=season)
     try:
         clan_name = (await coc.get_clan(clan_tag)).name
     except CocApiError:
         clan_name = clan_tag
-    return texts.clan_stats(t, clan_name, record, players, attacks, attendance, season=season)
+    return texts.clan_stats(t, clan_name, record, players, attacks, attendance, season=season, kicked=kicked)
 
 
 async def view_warlog(t: Translator, coc: CocClient, clan_tag: str, limit: int) -> str:
@@ -116,7 +124,7 @@ async def view_warlog(t: Translator, coc: CocClient, clan_tag: str, limit: int) 
                 date,
                 f"{mark} {texts.clean_name(theirs.get('name', '?'))}",
                 f"{mine.get('stars', 0)}:{theirs.get('stars', 0)}",
-                f"{mine.get('destructionPercentage', 0):.0f}:{theirs.get('destructionPercentage', 0):.0f}%",
+                f"{mine.get('destructionPercentage', 0):.1f}:{theirs.get('destructionPercentage', 0):.1f}%",
             ]
         )
     title = t("warlog_title", clan=texts.e(clan_name), n=len(items))
@@ -139,8 +147,7 @@ async def view_me(t: Translator, wars: WarService, db: Database, client: CocClie
     for link in links:
         try:
             player = await client.get_player(link.player_tag)
-            if player.clan:
-                by_account[link.player_tag] = await wars.war_for_display(player.clan.tag)
+            by_account[link.player_tag] = await wars.war_for_display(player.clan.tag) if player.clan else None
         except CocApiError:
             continue
     return texts.my_accounts(t, links, by_account)

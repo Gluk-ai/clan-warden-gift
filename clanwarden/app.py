@@ -11,7 +11,7 @@ from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
 from aiogram.types import BotCommand, BotCommandScopeAllGroupChats, BotCommandScopeAllPrivateChats
 
-from clanwarden.bot.handlers import accounts, admin, common, war
+from clanwarden.bot.handlers import accounts, admin, common, kicked, war
 from clanwarden.bot.middlewares import ChatContextMiddleware
 from clanwarden.coc.client import CocClient
 from clanwarden.config import Settings
@@ -35,7 +35,9 @@ def build_dispatcher(db: Database | None, coc: CocClient | None, wars: WarServic
     middleware = ChatContextMiddleware()
     dp.message.outer_middleware(middleware)
     dp.callback_query.outer_middleware(middleware)
-    dp.include_routers(common.router, war.router, accounts.router, admin.router, common.fallback_router)
+    dp.include_routers(
+        common.router, war.router, accounts.router, admin.router, kicked.router, common.fallback_router
+    )
     return dp
 
 

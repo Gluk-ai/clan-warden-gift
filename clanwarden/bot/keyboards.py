@@ -20,6 +20,11 @@ class UnlinkCb(CallbackData, prefix="u"):
     tag: str
 
 
+class KickCb(CallbackData, prefix="k"):
+    action: str  # "add" or "del"
+    tag: str
+
+
 class LanguageCb(CallbackData, prefix="l"):
     code: str
 
@@ -106,5 +111,15 @@ def unlink_menu(t: Translator, tags_with_names: list[tuple[str, str]]) -> Inline
     kb = InlineKeyboardBuilder()
     for tag, name in tags_with_names:
         kb.button(text=t("btn_unlink", name=name, tag=tag), callback_data=UnlinkCb(tag=tag))
+    kb.adjust(1)
+    return kb.as_markup()
+
+
+def kick_menu(action: str, players: list[tuple[str, str]]) -> InlineKeyboardMarkup:
+    """One button per (tag, name). The name is shown with its tag: there may be namesakes."""
+    kb = InlineKeyboardBuilder()
+    for tag, name in players:
+        mark = "⛔" if action == "add" else "↩️"
+        kb.button(text=f"{mark} {name} ({tag})", callback_data=KickCb(action=action, tag=tag))
     kb.adjust(1)
     return kb.as_markup()

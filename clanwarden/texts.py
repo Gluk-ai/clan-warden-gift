@@ -10,11 +10,12 @@ we only need to escape ``<``, ``>`` and ``&`` — that's what ``e()`` does.
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Collection
 from datetime import datetime, timedelta
 from html import escape
 
 from clanwarden.coc.models import CwlGroup, CwlStanding, War, WarMember, WarResult, WarState
-from clanwarden.db import ChatSettings, Link, PlayerStats, PlayerWar, WarAttack, WarRecord
+from clanwarden.db import ChatSettings, Kicked, Link, PlayerStats, PlayerWar, WarAttack, WarRecord
 from clanwarden.i18n import LANGUAGE_NAMES, Translator
 from clanwarden.services.wars import CwlRound
 
@@ -44,7 +45,7 @@ BIDI_MARKS = dict.fromkeys([0x200E, 0x200F, *range(0x202A, 0x202F), *range(0x206
 
 
 def clean_name(name: str) -> str:
-    return e(" ".join(name.translate(BIDI_MARKS).split()))
+    return e(" ".join(name.translate(BIDI_MARKS).split())) or "–"  # an empty cell would be invisible
 
 
 def fold(summary: str, body: str) -> str:
@@ -135,10 +136,18 @@ def war_summary(t: Translator, war: War, now: datetime, round_number: int | None
     return "\n".join(lines)
 
 
-def war_page(t: Translator, war: War, now: datetime, round_number: int | None = None) -> str:
+def _kicked_names(war: War, kicked: Collection[str]) -> str:
+    return ", ".join(clean_name(m.name) for m in war.clan.members if m.tag in kicked)
+
+
+def war_page(
+    t: Translator, war: War, now: datetime, round_number: int | None = None, kicked: Collection[str] = ()
+) -> str:
     """The same as war_summary, as a table. Notifications use the plain text: it always gets through."""
     head = [t(STATE_KEYS[war.state]), war_title(t, war, round_number), timing(t, war, now)]
     page = f"<p>{'<br>'.join(line for line in head if line)}</p>"
+    if names := _kicked_names(war, kicked):
+        page += f"<blockquote>{t('kicked_in_war', names=names)}</blockquote>"
     if war.state not in (WarState.IN_WAR, WarState.ENDED):
         return page
     sides = (war.clan, war.opponent)
@@ -178,11 +187,13 @@ def missed_list(t: Translator, war: War, links: dict[str, Link], *, use_mentions
     return "\n".join(lines)
 
 
-def missed_report(t: Translator, war: War, now: datetime) -> str:
+def missed_report(t: Translator, war: War, now: datetime, kicked: Collection[str] = ()) -> str:
     head = [war_title(t, war), timing(t, war, now)]
     if war.state is WarState.PREPARATION:
         head.insert(1, t("prep_no_attacks"))
     page = f"<p>{'<br>'.join(line for line in head if line)}</p>"
+    if names := _kicked_names(war, kicked):
+        page += f"<blockquote>{t('kicked_in_war', names=names)}</blockquote>"
     if war.state is WarState.PREPARATION:
         return page
     members = war.members_with_attacks_left()
@@ -203,8 +214,11 @@ def missed_report(t: Translator, war: War, now: datetime) -> str:
 # --- notifications ---
 
 
-def notify_preparation(t: Translator, war: War, now: datetime) -> str:
-    return t("notify_prep", title=war_title(t, war), timing=timing(t, war, now))
+def notify_preparation(t: Translator, war: War, now: datetime, kicked: Collection[str] = ()) -> str:
+    text = t("notify_prep", title=war_title(t, war), timing=timing(t, war, now))
+    if names := _kicked_names(war, kicked):
+        text += "\n\n" + t("kicked_in_war", names=names)
+    return text
 
 
 def notify_battle_start(t: Translator, war: War, now: datetime, rules: str | None) -> str:
@@ -246,9 +260,9 @@ def dm_reminder(t: Translator, war: War, now: datetime, member: WarMember) -> st
 # --- Clan War League ---
 
 
-def cwl_round(t: Translator, rnd: CwlRound, now: datetime) -> str:
+def cwl_round(t: Translator, rnd: CwlRound, now: datetime, kicked: Collection[str] = ()) -> str:
     header = t("cwl_header", season=e(rnd.group.season), n=rnd.round_number, total=len(rnd.group.rounds))
-    return f"<p>{header}</p>{war_page(t, rnd.war, now, round_number=rnd.round_number)}"
+    return f"<p>{header}</p>{war_page(t, rnd.war, now, rnd.round_number, kicked)}"
 
 
 def cwl_table(t: Translator, group: CwlGroup, standings: list[CwlStanding], our_tag: str) -> str:
@@ -269,7 +283,7 @@ def cwl_table(t: Translator, group: CwlGroup, standings: list[CwlStanding], our_
 
 # --- accounts ---
 
-ACCOUNT_SIGNS = {"left": "⏳", "missed": "❗", "prep": "🛡", "none": "–"}
+ACCOUNT_SIGNS = {"left": "⏳", "missed": "❗", "prep": "🛡", "once": "·", "none": "–", "unknown": "❔"}
 
 
 def my_accounts(t: Translator, links: list[Link], wars: dict[str, War | None]) -> str:
@@ -293,8 +307,12 @@ def my_accounts(t: Translator, links: list[Link], wars: dict[str, War | None]) -
         for n in range(attacks):
             if member and n < len(member.attacks):
                 row += _attack_cells(member.attacks[n].stars, member.attacks[n].destruction)
-            elif not member or n >= war.attacks_per_member:
+            elif link.player_tag not in wars:
+                row.append(sign("unknown"))  # the game API didn't answer
+            elif not member:
                 row.append(sign("none"))
+            elif n >= war.attacks_per_member:
+                row.append(sign("once"))
             elif war.state is WarState.PREPARATION:
                 row.append(sign("prep"))
             else:
@@ -406,20 +424,21 @@ def _missed_level(wars: list[tuple[int, int] | None]) -> int:
     return level
 
 
-def _missed_table(t: Translator, attendance: Attendance) -> str:
+def _missed_table(t: Translator, attendance: Attendance, kicked: Collection[str] = ()) -> str:
     """Players who keep skipping attacks, the worst first. Empty when there is nobody to show."""
     names = {tag: name for _, members in attendance for tag, (name, _, _) in members.items()}
     found = []
     for tag, name in names.items():
         wars = [members[tag][1:] if tag in members else None for _, members in attendance]
         if level := _missed_level(wars):
-            found.append((level, sum(war[1] for war in wars if war), name, wars))
+            shown = clean_name(name) + (" ⛔" if tag in kicked else "")
+            found.append((level, sum(war[1] for war in wars if war), shown, wars))
     if not found:
         return ""
     found.sort(key=lambda item: item[:2], reverse=True)
     rows = [
         [
-            f"{MISSED_MARKS[level - 1]} {clean_name(name)}",
+            f"{MISSED_MARKS[level - 1]} {name}",
             *("·" if war is None else f"<b>−{war[1]}</b>" if war[1] else "✅" for war in wars),
         ]
         for level, _, name, wars in found[:STATS_MAX]
@@ -438,6 +457,7 @@ def clan_stats(
     attacks: list[WarAttack],
     attendance: Attendance,
     *,
+    kicked: Collection[str] = (),
     season: str | None = None,
 ) -> str:
     title = (
@@ -474,7 +494,7 @@ def clan_stats(
         if group:
             blocks.append(fold(t(key, n=len(group)), f"<p>{_attackers(t, group)}</p>"))
 
-    if table := _missed_table(t, attendance):
+    if table := _missed_table(t, attendance, kicked):
         blocks.append(table)
     elif not any(missed for _, members in attendance for _, _, missed in members.values()):
         blocks.append(f"<p>{t('stats_all_attacked')}</p>")
@@ -500,6 +520,24 @@ def player_stats(t: Translator, tag: str, name: str, wars: list[PlayerWar]) -> s
     title = t("stats_player_title", name=e(name), tag=e(tag), n=len(wars))
     table = grid([t("col_date"), t("col_opponent"), "⭐", t("score_attacks")], rows)
     return f"<p>{title}<br>{totals}</p>{table}"
+
+
+def unreliable(attendance: Attendance) -> dict[str, str]:
+    """Tag → name of players with any level of missed attacks."""
+    names = {tag: name for _, members in attendance for tag, (name, _, _) in members.items()}
+    return {
+        tag: name
+        for tag, name in names.items()
+        if _missed_level([members[tag][1:] if tag in members else None for _, members in attendance])
+    }
+
+
+def kicked_list(t: Translator, kicked: list[Kicked]) -> str:
+    rows = [
+        [clean_name(k.name), f"{k.added_at[8:10]}.{k.added_at[5:7]}", clean_name(k.reason)] for k in kicked
+    ]
+    table = grid([t("stats_col_player"), t("col_date"), t("col_reason")], rows, left=0)
+    return f"<p>{t('kicked_title', n=len(kicked))}</p>{table}<footer>{t('kicked_hint')}</footer>"
 
 
 # --- settings ---

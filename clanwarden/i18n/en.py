@@ -56,6 +56,8 @@ STRINGS: dict[str, str] = {
     "acc_missed": "attack missed",
     "acc_prep": "preparation day",
     "acc_none": "not in the current war",
+    "acc_once": "one attack in CWL",
+    "acc_unknown": "the game didn't answer, try later",
     "acc_unverified_hint": "<i>✅ — verified account, ▫️ — regular. Reminders work for both.</i>",
     # --- help ---
     "help_group": (
@@ -87,6 +89,7 @@ STRINGS: dict[str, str] = {
         "/settings — settings on buttons\n"
         "<code>/setrules text</code> — clan rules shown when a war starts\n"
         "/checklinks — who hasn't linked an account (reserve clan: <code>/checklinks rezerv</code>)\n"
+        "<code>/kick name reason</code> — remember a kicked player, /kicked — the list\n"
         "\n"
         "<i>This material is unofficial and is not endorsed by Supercell. For more information see Supercell's Fan Content Policy: www.supercell.com/fan-content-policy</i>"
     ),
@@ -258,4 +261,14 @@ STRINGS: dict[str, str] = {
     "timezone_set": "✅ Your time zone: <b>{zone}</b>, it's {time} for you now.\nNo personal reminders from 22:00 to 08:00 your time. The group stays on Kyiv time.",
     "timezone_current": "🕒 Your time zone: <b>{zone}</b>, it's {time} now.\nChange it: <code>/timezone Toronto</code>",
     "timezone_unknown": "I don't know that city. Send the nearest big city in English, for example <code>/timezone Toronto</code> or <code>/timezone Warsaw</code>.",
+    # --- kicked players ---
+    "kicked_in_war": "⛔ <b>Kicked before, now in this war:</b> {names}",
+    "kick_usage": "⛔ <b>Remember a kicked player</b>\n<code>/kick name reason</code> or <code>/kick #TAG reason</code>\n\nThe reason is optional. If the player comes back and gets into a war, I will mark them ⛔ on preparation day.\nList: /kicked\n\nThere may be buttons below with players who skipped attacks.",
+    "kick_choose": "Who exactly?",
+    "kick_unknown": "I couldn't find that player. Send a part of the name or the tag: <code>/kick #TAG reason</code>",
+    "kick_done": "⛔ Remembered: <b>{name}</b>. If they get into a war, I will mark them on preparation day.\nI don't kick anybody in the game itself, clan leaders do.\nList: /kicked",
+    "kicked_title": "⛔ <b>Kicked players: {n}</b>",
+    "kicked_hint": "The ↩️ button removes a player from the list",
+    "kicked_empty": "⛔ Nobody is on the list. Add a player: /kick",
+    "col_reason": "Reason",
 }

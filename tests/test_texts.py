@@ -82,6 +82,11 @@ def test_my_accounts_table_marks_every_attack():
     assert row(war("warEnded")) == ["<b>3</b>⭐", "75%", "❗"]
     assert row(war("inWar", attacks_per_member=1)) == ["<b>3</b>⭐", "75%"]
     assert row(None) == ["–"]
+    links = [Link("#P1", 1, "Ann", True), Link("#P1C", 1, "Cwl", True), Link("#P3", 1, "\u200e ", True)]
+    cwl_war = War.from_api(war_json(ours=clan("#C", "x", [member("#P1C", "x", 1)]), attacks_per_member=1))
+    page = texts.my_accounts(EN, links, {"#P1": war("inWar"), "#P1C": cwl_war})
+    assert _rows(page)[2:] == [["✅ Cwl", "⏳", "·"], ["✅ –", "❔", "❔"]]
+    assert "one attack in CWL" in page and "not in the current war" not in page
     outsider = texts.my_accounts(EN, [Link("#P9", 1, "Bob", True)], {"#P9": war("inWar")})
     assert _rows(outsider)[1][1:] == ["–", "–"] and "not in the current war" in outsider
 

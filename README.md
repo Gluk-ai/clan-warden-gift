@@ -118,6 +118,7 @@ For a long-running setup, wrap it in a systemd service.
 | `/settings` | group, admin | which notifications to send, reminder timing, mentions, auto-delete of replies |
 | `/setrules text` | group, admin | clan rules shown when a war starts |
 | `/checklinks` | group, admin | clan members who haven't linked their account |
+| `/kick NAME reason` · `/kicked` | group, admin | remember a kicked player and warn when they get into a war again; the list |
 
 In private chat, `/war`, `/missed` and `/lvk` use the clan of your linked account, or pass a tag: `/war #TAG`.
 
@@ -296,6 +297,7 @@ python -m clanwarden
 | `/settings` | группа, админ | какие уведомления слать, за сколько часов напоминать, упоминания, автоудаление ответов |
 | `/setrules текст` | группа, админ | правила клана, бот покажет их в начале войны |
 | `/checklinks` | группа, админ | кто из клана не привязал аккаунт |
+| `/kick НИК причина` · `/kicked` | группа, админ | запомнить выгнанного игрока и предупредить, если он снова попал в войну; список |
 
 В личке `/war`, `/missed` и `/lvk` работают для клана вашего привязанного аккаунта, либо укажите тег: `/war #ТЕГ`.
 
