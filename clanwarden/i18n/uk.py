@@ -213,7 +213,7 @@ STRINGS: dict[str, str] = {
     "checklinks_title": "🔗 <b>Прив'язані акаунти в {clan}</b>",
     "checklinks_count": "Прив'язано: {linked} з {total}",
     "checklinks_missing": "Не прив'язано",
-    "checklinks_hint": "Кожен може прив'язати себе сам: надіслати боту в приват свій тег із гри",
+    "checklinks_hint": "Кожен може прив'язати себе сам: надіслати боту в приват свій тег із гри. Натисни на тег, щоб скопіювати",
     "col_tag": "Тег",
     "checklinks_all": "🎉 Усі учасники прив'язали свої акаунти.",
     # --- language ---

@@ -213,7 +213,7 @@ STRINGS: dict[str, str] = {
     "checklinks_title": "🔗 <b>Linked accounts in {clan}</b>",
     "checklinks_count": "Linked: {linked} of {total}",
     "checklinks_missing": "Not linked",
-    "checklinks_hint": "Everyone can link themselves: send the bot their in-game tag in private chat",
+    "checklinks_hint": "Everyone can link themselves: send the bot their in-game tag in private chat. Tap a tag to copy it",
     "col_tag": "Tag",
     "checklinks_all": "🎉 Every member has linked their account.",
     # --- language ---

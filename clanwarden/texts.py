@@ -80,6 +80,11 @@ def grid(
     return table(rows[:top]) + fold(more, table(rows[top:]))
 
 
+def copy_button(tag: str) -> str:
+    """A tag inside a table: one tap copies it."""
+    return f'<tg-button type="copy_text" text="{e(tag)}">{e(tag)}</tg-button>'
+
+
 def fmt_duration(t: Translator, delta: timedelta) -> str:
     total = int(delta.total_seconds())
     if total <= 0:
@@ -237,7 +242,8 @@ def rules_page(t: Translator, rules: str | None) -> str:
 def notify_battle_start(t: Translator, war: War, now: datetime, rules: str | None) -> str:
     text = t("notify_start", title=war_title(t, war), timing=timing(t, war, now))
     if rules:
-        text += t("notify_rules", rules=e(rules))
+        # Folded: everybody has seen them, and they would push the war itself off the screen.
+        text += f"\n\n<blockquote expandable>{rules_page(t, rules)}</blockquote>"
     return text
 
 
@@ -309,7 +315,7 @@ def links_page(t: Translator, clan_name: str, missing: list[tuple[str, str]], to
         return f"<p>{title}<br>{count}<br>{t('checklinks_all')}</p>"
     table = grid(
         [t("checklinks_missing"), t("col_tag")],
-        [[clean_name(name), f"<code>{e(tag)}</code>"] for name, tag in missing],
+        [[clean_name(name), copy_button(tag)] for name, tag in missing],
         left=0,
         top=MISSED_TOP,
         more=t("stats_more", n=len(missing) - MISSED_TOP),

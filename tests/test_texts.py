@@ -71,6 +71,14 @@ def test_war_page_and_missed_report():
     )
 
 
+def test_rules_are_folded_when_a_war_starts():
+    war, t = War.from_api(war_json("inWar")), Translator("en")
+    text = texts.notify_battle_start(t, war, NOW, "Mirror <first>\n\nNo swearing")
+    folded = "<b>Clan rules:</b>\nMirror &lt;first&gt;\n\nNo swearing</blockquote>"
+    assert "\n\n<blockquote expandable>📌" in text and text.endswith(folded)
+    assert "blockquote" not in texts.notify_battle_start(t, war, NOW, None)
+
+
 def test_catalogs_have_the_same_keys():
     # A missing key would silently fall back to English — catch it here instead.
     assert set(CATALOGS["ru"]) == set(CATALOGS["en"])

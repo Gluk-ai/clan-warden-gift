@@ -153,6 +153,7 @@ async def test_checklinks_switches_clans_by_button(two_clans):
     ):
         out = (await feed(update))[0]
         assert "MAIN CLAN" in out and "Linked: 1 of 2" in out and ">Bob</td>" in out and "Alice" not in out
+        assert '<tg-button type="copy_text" text="#P2">#P2</tg-button></td>' in out
     button = "m:checklinks-reserve"
     assert "RESERVE CLAN" in (await feed(callback_update(button, chat_id=GROUP_ID, user_id=ADMIN_ID)))[0]
     assert (
