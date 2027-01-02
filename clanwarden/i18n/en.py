@@ -183,7 +183,7 @@ STRINGS: dict[str, str] = {
     "link_bad_tag": "That doesn't look like a tag. Open your in-game profile, tap the tag under your name, copy it and send it to me.",
     "player_not_found": "Player <code>{tag}</code> not found.",
     "token_invalid": "❌ That token didn't work. Tokens expire after a few minutes — grab a new one in the game.",
-    "link_taken": "<b>{name}</b> is already linked by someone else.\nIf it's your account, send me the tag and the API token in private chat:\n<code>#TAG TOKEN</code>\nThe token is in the game: Settings → More Settings → API Token.",
+    "link_taken": "<b>{name}</b> is already linked by someone else.\nIf it's your account, confirm it: send me the tag and the token in private chat, separated by a space.\n<code>#TAG TOKEN</code>\n\n<b>Tag:</b> /checklinks, tap yours to copy it. The Supercell ID tag won't work.\n<b>Token:</b> in the game open Settings → More Settings, scroll down to the API token and copy it. It works for a few minutes.",
     "link_limit": "You can link at most {n} accounts.",
     "link_done": "🔗 <b>{name}</b> (TH{th}){clan} {status}.",
     "link_from_clan": " from {clan}",
