@@ -196,6 +196,7 @@ body { margin: 0; background: #0e1621; font-family: 'Fira Sans', 'Noto Color Emo
 .author { color: #f5a623; font-weight: 600; font-size: 13.5px; margin-bottom: 3px; }
 .time { position: absolute; right: 10px; bottom: 4px; font-size: 11px; color: #6d8196; }
 code { font-family: 'DejaVu Sans Mono', monospace; font-size: 12.5px; background: #0f1b27; padding: 1px 4px; border-radius: 4px; }
+pre { font-family: 'DejaVu Sans Mono', Consolas, monospace; font-size: 12.5px; background: #0f1b27; padding: 6px 8px; border-radius: 6px; margin: 4px 0; }
 i { color: #9fb0c2; }
 a.mention { color: #6ab3f3; text-decoration: none; }
 .kb { display: flex; flex-direction: column; gap: 4px; }

@@ -203,8 +203,9 @@ STRINGS: dict[str, str] = {
     # --- stats ---
     "stats_title": "📈 <b>{clan}</b> · воєн: {n}",
     "stats_title_cwl": "📈 <b>{clan}</b> · сезон ЛВК {season}",
-    "stats_record": "Результат: <b>{wins}</b> перемог · {losses} поразок · {ties} нічиїх",
-    "stats_legend": "<i>⭐ зірки (⌀ у середньому за атаку) · 💥 середнє руйнування · ❗ пропущені атаки</i>",
+    "stats_record": "Перемог: <b>{wins}</b> · поразок: {losses} · нічиїх: {ties}",
+    "stats_legend": "<i>★ зірки · ⌀ зірок за атаку · % середнє руйнування</i>",
+    "stats_col_player": "Гравець",
     "stats_missed_title": "❗ <b>Пропущені атаки</b>",
     "stats_all_attacked": "🎉 Ніхто не пропустив атаку.",
     "stats_empty": "📈 Статистики ще немає: вона з'явиться після першої війни, яку я побачу до кінця. Результати старих воєн: /warlog",

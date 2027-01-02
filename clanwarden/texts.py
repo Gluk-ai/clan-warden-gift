@@ -225,6 +225,12 @@ def my_accounts(t: Translator, links: list[Link], wars: dict[str, War | None]) -
 # --- stats ---
 
 MAX_STATS_ROWS = 50  # keeps the message well under Telegram's 4096-character limit
+# Invisible direction marks: left in a name, they could reorder the whole table row.
+BIDI_MARKS = dict.fromkeys([0x200E, 0x200F, *range(0x202A, 0x202F), *range(0x2066, 0x206A)])
+
+
+def _stats_name(name: str) -> str:
+    return e(" ".join(name.translate(BIDI_MARKS).split()))
 
 
 def clan_stats(
@@ -242,21 +248,33 @@ def clan_stats(
     )
     lines = [title, t("stats_record", wins=record.wins, losses=record.losses, ties=record.ties), ""]
 
-    ranked = sorted(players, key=lambda p: (p.stars, p.avg_destruction), reverse=True)
-    for place, p in enumerate(ranked[:MAX_STATS_ROWS], start=1):
-        line = f"{place}. {e(p.name)} — ⭐{p.stars} (⌀{p.avg_stars:.1f}) · 💥{p.avg_destruction:.0f}%"
-        if p.missed:
-            line += f" · ❗{p.missed}"
-        lines.append(line)
+    # Names go last: emoji and wide letters in them would shift any column to the right.
+    # Players without a single attack are only in the missed list below.
+    ranked = sorted(
+        (p for p in players if p.attacks_used), key=lambda p: (p.stars, p.avg_destruction), reverse=True
+    )
+    if ranked:
+        rows = [f" №   ★   ⌀   %  {t('stats_col_player')}"]
+        rows += [
+            f"{place:>2} {p.stars:>3} {p.avg_stars:.1f} {p.avg_destruction:>3.0f}  {_stats_name(p.name)}"
+            for place, p in enumerate(ranked[:MAX_STATS_ROWS], start=1)
+        ]
+        if len(ranked) > MAX_STATS_ROWS:
+            rows.append(f"… +{len(ranked) - MAX_STATS_ROWS}")
+        lines += ["<pre>" + "\n".join(rows) + "</pre>", t("stats_legend")]
 
-    missed = sorted((p for p in players if p.missed), key=lambda p: p.missed, reverse=True)
+    lazy = sorted((p for p in players if p.missed), key=lambda p: (-p.missed, p.attacks_allowed))
+    missed: dict[tuple[int, int], list[str]] = {}
+    for p in lazy[:MAX_STATS_ROWS]:
+        missed.setdefault((p.missed, p.attacks_allowed), []).append(_stats_name(p.name))
     lines.append("")
     if missed:
         lines.append(t("stats_missed_title"))
-        lines += [f"• {e(p.name)} — {p.missed}/{p.attacks_allowed}" for p in missed[:MAX_STATS_ROWS]]
+        lines += [f"<b>{n}/{allowed}</b>: {', '.join(names)}" for (n, allowed), names in missed.items()]
+        if len(lazy) > MAX_STATS_ROWS:
+            lines.append(f"… +{len(lazy) - MAX_STATS_ROWS}")
     else:
         lines.append(t("stats_all_attacked"))
-    lines.append("\n" + t("stats_legend"))
     return "\n".join(lines)
 
 

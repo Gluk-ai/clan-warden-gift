@@ -2,7 +2,7 @@ from datetime import timedelta
 
 from clanwarden import texts
 from clanwarden.coc.models import War
-from clanwarden.db import Link
+from clanwarden.db import Link, PlayerStats, WarRecord
 from clanwarden.i18n import CATALOGS, DEFAULT_LANGUAGE, Translator
 from tests.factories import NOW, clan, member, war_json
 
@@ -58,3 +58,35 @@ def test_catalog_placeholders_match():
 
 def test_unknown_language_falls_back_to_ukrainian():
     assert Translator().language == Translator("de").language == DEFAULT_LANGUAGE == "uk"
+
+
+def _stats(*players):
+    return texts.clan_stats(EN, "Our Clan", WarRecord(wars=3, wins=2, losses=1, ties=0), list(players))
+
+
+def test_clan_stats_groups_missed_attacks_by_how_many_were_allowed():
+    text = _stats(
+        PlayerStats("#1", "Ann", 3, 5, 6, 12, 3, 450),
+        PlayerStats("#2", "Bob", 1, 1, 2, 3, 1, 100),
+        PlayerStats("#3", "Cid", 1, 0, 2, 0, 0, 0),
+        PlayerStats("#4", "Dan", 1, 1, 2, 2, 0, 70),
+    )
+    assert " 1  12 2.4  90  Ann\n 2   3 3.0 100  Bob\n 3   2 2.0  70  Dan</pre>" in text
+    assert text.endswith("<b>2/2</b>: Cid\n<b>1/2</b>: Bob, Dan\n<b>1/6</b>: Ann")
+
+
+def test_clan_stats_says_how_many_players_did_not_fit():
+    fighters = [PlayerStats(f"#{i}", "W" * 15, 1, 1, 2, 3, 1, 100) for i in range(53)]
+    text = _stats(*fighters)
+    assert text.count("… +3") == 2  # in the table and in the missed list
+    assert len(text) < 4096
+
+
+def test_clan_stats_without_attacks_has_no_table():
+    text = _stats(PlayerStats("#1", "Ann", 1, 0, 2, 0, 0, 0))
+    assert "<pre>" not in text and "<b>2/2</b>: Ann" in text
+
+
+def test_clan_stats_names_cannot_break_the_table():
+    text = _stats(PlayerStats("#1", "a\n\u202eb<i>", 1, 2, 2, 6, 2, 200))
+    assert "  a b&lt;i&gt;</pre>" in text

@@ -298,8 +298,8 @@ async def test_stats_command(env):
     await db.record_war(War.from_api(war_json("warEnded", ours=ours, end_in=-timedelta(hours=1))))
 
     out = await feed(msg_update("/stats", chat_id=GROUP_ID, user_id=PLAYER_ID))
-    assert "1. Alice — ⭐6" in out[0]
-    assert "Bob — 2/2" in out[0]  # missed both attacks
+    assert " 1   6 3.0  75  Alice</pre>" in out[0]  # Bob never attacked: only in the missed list
+    assert "<b>2/2</b>: Bob" in out[0]
 
     # "200" is a valid tag syntactically, but a bare number means "how many wars".
     out = await feed(msg_update("/stats 200", chat_id=GROUP_ID, user_id=PLAYER_ID))
