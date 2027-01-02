@@ -300,13 +300,15 @@ def clan_stats(
     ranked = sorted(
         (p for p in players if p.attacks_used), key=lambda p: (p.stars, p.avg_destruction), reverse=True
     )
+    flawless = [p for p in ranked if p.perfect]
     perfect: dict[int, list[str]] = {}
-    for p in ranked:
-        if p.perfect:
-            perfect.setdefault(p.stars, []).append(_stats_name(p.name))
+    for p in flawless[:STATS_MAX]:
+        perfect.setdefault(p.stars, []).append(_stats_name(p.name))
     if perfect:
-        lines = [t("stats_perfect", n=sum(map(len, perfect.values())))]
-        lines += [f"<b>{stars}⭐</b>: {', '.join(_cap(t, names))}" for stars, names in perfect.items()]
+        lines = [t("stats_perfect", n=len(flawless))]
+        lines += [f"<b>{stars}⭐</b>: {', '.join(names)}" for stars, names in perfect.items()]
+        if len(flawless) > STATS_MAX:
+            lines.append(t("stats_more", n=len(flawless) - STATS_MAX))
         blocks.append(f"<blockquote>{'<br>'.join(lines)}</blockquote>")
 
     if any(not p.perfect for p in ranked):
@@ -339,12 +341,12 @@ def clan_stats(
 
     lazy = sorted((p for p in players if p.missed), key=lambda p: (-p.missed, p.attacks_allowed))
     missed: dict[tuple[int, int], list[str]] = {}
-    for p in lazy:
+    for p in lazy[:STATS_MAX]:
         missed.setdefault((p.missed, p.attacks_allowed), []).append(_stats_name(p.name))
     if missed:
-        lines = [
-            f"<b>{n}/{allowed}</b>: {', '.join(_cap(t, names))}" for (n, allowed), names in missed.items()
-        ]
+        lines = [f"<b>{n}/{allowed}</b>: {', '.join(names)}" for (n, allowed), names in missed.items()]
+        if len(lazy) > STATS_MAX:
+            lines.append(t("stats_more", n=len(lazy) - STATS_MAX))
         blocks.append(_fold(t("stats_missed_title", n=len(lazy)), f"<p>{'<br>'.join(lines)}</p>"))
     else:
         blocks.append(f"<p>{t('stats_all_attacked')}</p>")

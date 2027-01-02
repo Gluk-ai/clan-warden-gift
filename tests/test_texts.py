@@ -137,8 +137,11 @@ def test_clan_stats_sorts_attacks_by_quality():
 
 
 def test_clan_stats_fits_telegram_limits():
-    players = [PlayerStats(f"#{i}", f"Player {i:08}", 50, 50, 100, 150, 49, 5000) for i in range(700)]
-    players += [PlayerStats(f"#X{i}", f"Perfect {i:07}", 50, 100, 100, 300, 100, 10000) for i in range(300)]
+    players = [PlayerStats(f"#{i}", f"Player {i:08}", 50, 50, 51 + i % 50, 150, 49, 5000) for i in range(700)]
+    players += [
+        PlayerStats(f"#X{i}", f"Perfect {i:07}", 50, n := 1 + i % 100, n, n * 3, n, n * 100)
+        for i in range(300)
+    ]
     kinds = [(3, 100, False), (3, 100, True), (2, 60, False), (1, 50, False)] * 2
     attacks = [WarAttack(p.tag, p.name, 50, 10, *kind) for p in players for kind in kinds]
     text = _stats(*players, attacks=attacks)
