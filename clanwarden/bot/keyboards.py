@@ -167,6 +167,7 @@ def settings_menu(t: Translator, chat: ChatSettings) -> InlineKeyboardMarkup:
         [row(t("opt_raid"), "notify_raid", chat.notify_raid)],
         [row(t("btn_mentions"), "mention_players", chat.mention_players)],
         [row(t("btn_autodelete", value=autodelete), "autodelete")],
+        [row(t("btn_audit"), "audit")],
         [row(t("btn_language"), "language"), row(t("btn_health"), "health")],
         [InlineKeyboardButton(text=t("btn_menu"), callback_data=MenuCb(action="main").pack())],
     ]

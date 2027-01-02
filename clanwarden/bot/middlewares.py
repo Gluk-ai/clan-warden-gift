@@ -7,13 +7,14 @@ from aiogram import BaseMiddleware
 from aiogram.exceptions import TelegramAPIError
 from aiogram.types import CallbackQuery, Message, TelegramObject, User
 
+from clanwarden.bot.audit import present
 from clanwarden.bot.handlers.accounts import _is_tag_message
 from clanwarden.coc.client import CocApiError, CocClient
 from clanwarden.db import ChatSettings, Database
 from clanwarden.i18n import Translator
 
 # Setup commands work in any topic — otherwise the bot could never be moved to another topic.
-SETUP_COMMANDS = ("/settopic", "/unsettopic", "/setclan", "/settings", "/language", "/health")
+SETUP_COMMANDS = ("/settopic", "/unsettopic", "/setclan", "/settings", "/language", "/health", "/audit")
 
 
 async def _private_group(bot, db: Database, coc: CocClient, user_id: int) -> ChatSettings | None:
@@ -22,9 +23,7 @@ async def _private_group(bot, db: Database, coc: CocClient, user_id: int) -> Cha
         return None
     try:
         member = await bot.get_chat_member(chats[0].chat_id, user_id)
-        if member.status in ("creator", "administrator", "member") or (
-            member.status == "restricted" and member.is_member
-        ):
+        if present(member):
             return chats[0]
     except TelegramAPIError:
         pass
@@ -77,6 +76,8 @@ class ChatContextMiddleware(BaseMiddleware):
             if not await db.serves_chat(message.chat.id):
                 return None
             chat_settings = await db.ensure_chat(message.chat.id)
+            if chat_settings.clan_tag and user and not user.is_bot:
+                await db.observe_member(message.chat.id, user.id)
             if (
                 isinstance(event, Message)
                 and chat_settings.thread_id
