@@ -143,12 +143,21 @@ MIGRATIONS: list[str] = [
         PRIMARY KEY (chat_id, player_tag)
     );
     """,
+    # 9: the reminder about attacks left in a Clan Capital raid weekend
+    "ALTER TABLE chats ADD COLUMN notify_raid INTEGER NOT NULL DEFAULT 1;",
 ]
 
 LEFT = "left"  # the journal's "war" for questions about players who left; the event is the tag
 AWAY = "away"  # the same for blacklisted players seen outside the clans: their return is news
 
-CHAT_TOGGLES = ("notify_prep", "notify_start", "notify_remind", "notify_end", "mention_players")
+CHAT_TOGGLES = (
+    "notify_prep",
+    "notify_start",
+    "notify_remind",
+    "notify_end",
+    "notify_raid",
+    "mention_players",
+)
 
 
 @dataclass(frozen=True)
@@ -161,6 +170,7 @@ class ChatSettings:
     notify_start: bool
     notify_remind: bool
     notify_end: bool
+    notify_raid: bool
     mention_players: bool
     autodelete_min: int
     rules: str | None
@@ -177,6 +187,7 @@ class ChatSettings:
             notify_start=bool(row["notify_start"]),
             notify_remind=bool(row["notify_remind"]),
             notify_end=bool(row["notify_end"]),
+            notify_raid=bool(row["notify_raid"]),
             mention_players=bool(row["mention_players"]),
             autodelete_min=row["autodelete_min"],
             rules=row["rules"],

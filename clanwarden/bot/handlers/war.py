@@ -45,7 +45,7 @@ router = Router(name="war")
 
 # The group's two clans. Latin spellings exist because Telegram only makes Latin commands tappable.
 CLAN_ALIASES = {"основа": "main", "osnova": "main", "резерв": "reserve", "rezerv": "reserve"}
-CLAN_ACTIONS = ("war", "targets", "missed", "lvk", "lvktab", "stats", "warlog", "checklinks")
+CLAN_ACTIONS = ("war", "targets", "missed", "raid", "lvk", "lvktab", "stats", "warlog", "checklinks")
 CWL_WORDS = ("cwl", "lvk", "лвк")
 MAX_WARLOG = 20
 DEFAULT_WARLOG = 5
@@ -107,6 +107,8 @@ async def render(
             text = await views.view_targets(t, wars, clan_tag)
         elif action == "missed":
             text = await views.view_missed(t, wars, clan_tag, kicked)
+        elif action == "raid":
+            text = await views.view_raid(t, coc, clan_tag)
         elif action == "lvk":
             text = await views.view_cwl(t, wars, clan_tag, kicked)
         elif action == "lvktab":

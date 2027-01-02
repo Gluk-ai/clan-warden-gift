@@ -105,6 +105,7 @@ For a long-running setup, wrap it in a systemd service.
 | `/war` | anywhere | current war or CWL round: score, attacks, time left |
 | `/targets` | anywhere | enemy bases that are not at 3⭐ yet; posted to the group 3 hours before the end |
 | `/missed` | anywhere | who hasn't used their attacks yet |
+| `/raid` | anywhere | Clan Capital raid weekend: who has attacks left; the group gets one reminder on Sunday evening |
 | `/lvk` · `/lvktab` | anywhere | CWL round · group standings |
 | `/stats` | anywhere | player stats of the last war, with a button for the last 10; `/stats 20`, `/stats cwl` (current CWL season), `/stats #TAG` (one player) |
 | `/checklinks` | anywhere | who has linked an account and who hasn't; tap a tag to copy it |
@@ -286,6 +287,7 @@ python -m clanwarden
 | `/war` | везде | текущая война или раунд ЛВК: счёт, атаки, оставшееся время |
 | `/targets` | везде | базы противника, которые ещё не на 3⭐; за 3 часа до конца бот сам присылает список в группу |
 | `/missed` | везде | кто ещё не провёл атаки |
+| `/raid` | везде | рейды Столицы: у кого остались атаки; в воскресенье вечером группе приходит одно напоминание |
 | `/lvk` · `/lvktab` | везде | раунд ЛВК · таблица группы |
 | `/stats` | везде | статистика игроков за последнюю войну, кнопкой — за 10; `/stats 20`, `/stats cwl` (текущий сезон ЛВК), `/stats #ТЕГ` (один игрок) |
 | `/checklinks` | везде | кто привязал аккаунт, а кто нет; тег копируется нажатием |

@@ -25,12 +25,13 @@ from clanwarden.i18n import CATALOGS, Translator
 from clanwarden.services.backup import Backup
 from clanwarden.services.leavers import Leavers
 from clanwarden.services.notifier import Notifier
+from clanwarden.services.raids import Raids
 from clanwarden.services.wars import WarService
 
 log = logging.getLogger(__name__)
 
 # One-time setup (/setclan, /settopic, ...) is left out: it is described in /info.
-CLAN_COMMANDS = ("menu", "war", "targets", "missed", "stats", "lvk", "lvktab", "warlog", "checklinks")
+CLAN_COMMANDS = ("menu", "war", "targets", "missed", "raid", "stats", "lvk", "lvktab", "warlog", "checklinks")
 PRIVATE_COMMANDS = (*CLAN_COMMANDS, "notify", "timezone", "unlink", "info")
 GROUP_COMMANDS = (*CLAN_COMMANDS, "rules", "link", "info")
 ADMIN_COMMANDS = (*GROUP_COMMANDS, "kick", "kicked", "settings")
@@ -111,6 +112,7 @@ async def run(settings: Settings) -> None:
         asyncio.create_task(notifier.run(), name="notifier"),
         asyncio.create_task(backup.run(), name="backup"),
         asyncio.create_task(Leavers(bot, db, coc).run(), name="leavers"),
+        asyncio.create_task(Raids(bot, db, coc).run(), name="raids"),
     ]
     try:
         await dp.start_polling(bot, allowed_updates=dp.resolve_used_update_types())

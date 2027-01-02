@@ -17,7 +17,16 @@ from datetime import datetime, timedelta
 from html import escape
 from zoneinfo import ZoneInfo
 
-from clanwarden.coc.models import CwlGroup, CwlStanding, War, WarMember, WarResult, WarState
+from clanwarden.coc.models import (
+    CwlGroup,
+    CwlStanding,
+    RaidMember,
+    RaidWeekend,
+    War,
+    WarMember,
+    WarResult,
+    WarState,
+)
 from clanwarden.db import ChatSettings, Kicked, Link, PlayerStats, PlayerWar, WarAttack, WarRecord
 from clanwarden.i18n import LANGUAGE_NAMES, Translator
 from clanwarden.services.notifications import LOCAL_TZ, ZONES, kyiv_difference
@@ -321,6 +330,61 @@ def dm_reminder(t: Translator, war: War, now: datetime, member: WarMember) -> st
         time=fmt_duration(t, war.end - now) if war.end else "?",
     )
     return f"{head}\n{body}"
+
+
+# --- Clan Capital raids ---
+
+
+def _raid_left(players: list[RaidMember]) -> list[RaidMember]:
+    """Who still has attacks; those who haven't started come first."""
+    return sorted((p for p in players if p.left), key=lambda p: -p.left)
+
+
+def raid_page(
+    t: Translator, clan_name: str, raid: RaidWeekend, players: list[RaidMember], now: datetime
+) -> str:
+    """During the weekend: who has attacks left. After it: who brought how much."""
+    ongoing = raid.ongoing and raid.end and raid.end > now
+    head = [
+        t("raid_title", clan=e(clan_name)),
+        t("raid_until", time=fmt_duration(t, raid.end - now)) if ongoing else t("raid_over"),
+        t("raid_looted", n=f"{raid.looted:,}".replace(",", " ")),
+    ]
+    page = f"<p>{'<br>'.join(head)}</p>"
+    shown = _raid_left(players) if ongoing else sorted(raid.members, key=lambda p: -p.looted)
+    if ongoing and not shown:
+        return page + f"<p>{t('all_attacked')}</p>"
+    rows = [[clean_name(p.name), f"{p.attacks}/{p.limit}", f"{p.looted:,}".replace(",", " ")] for p in shown]
+    table = grid(
+        [t("stats_col_player"), t("col_attacks"), t("col_looted")],
+        rows,
+        left=0,
+        top=MISSED_TOP,
+        more=t("stats_more", n=len(rows) - MISSED_TOP),
+    )
+    if not ongoing:
+        return page + table
+    title = f"<p>{t('raid_left_title')} <b>{len(rows)}</b></p>"
+    return f"{page}{title}{table}<footer>{t('raid_hint')}</footer>"
+
+
+def raid_reminder(
+    t: Translator,
+    clan_name: str,
+    time: timedelta,
+    players: list[RaidMember],
+    links: dict[str, Link],
+    *,
+    use_mentions: bool,
+) -> str | None:
+    lines = []
+    for p in _raid_left(players):
+        link = links.get(p.tag)
+        name = mention(link.telegram_id, p.name) if use_mentions and link else e(p.name)
+        lines.append(f"• {name} — {p.attacks}/{p.limit}")
+    if not lines:
+        return None
+    return t("raid_remind", time=fmt_duration(t, time), clan=e(clan_name), names=_fold_lines(lines))
 
 
 # --- Clan War League ---
@@ -703,6 +767,7 @@ def settings_text(t: Translator, chat: ChatSettings, clan_name: str | None) -> s
             f"{_flag(chat.notify_start)} {t('opt_start')}",
             f"{_flag(chat.notify_remind)} {t('opt_remind', h=chat.remind_hours)}",
             f"{_flag(chat.notify_end)} {t('opt_end')}",
+            f"{_flag(chat.notify_raid)} {t('opt_raid')}",
             f"{_flag(chat.mention_players)} {t('opt_mentions')}",
             t("settings_autodelete", value=autodelete),
             t("settings_rules", value=t("rules_set") if chat.rules else t("rules_none")),

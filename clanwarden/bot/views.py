@@ -63,6 +63,14 @@ async def view_targets(t: Translator, wars: WarService, clan_tag: str) -> str:
     return texts.targets_page(t, war, _now()) if war else t("not_in_war")
 
 
+async def view_raid(t: Translator, coc: CocClient, clan_tag: str) -> str:
+    raid = await coc.get_raid_weekend(clan_tag)
+    if not raid:
+        return t("raid_none")
+    clan = await coc.get_clan(clan_tag)
+    return texts.raid_page(t, clan.name, raid, raid.with_clan(clan), _now())
+
+
 async def view_cwl(t: Translator, wars: WarService, clan_tag: str, kicked: Collection[str] = ()) -> str:
     rnd = await wars.current_cwl(clan_tag)
     if not rnd:

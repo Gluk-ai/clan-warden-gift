@@ -55,6 +55,7 @@ MENU_LABELS = {
     "war": "btn_war",
     "targets": "btn_targets",
     "missed": "btn_missed",
+    "raid": "btn_raid",
     "stats": "btn_stats",
     "lvk": "btn_cwl",
     "lvktab": "btn_cwl_table",
@@ -65,7 +66,14 @@ MENU_LABELS = {
     "help": "btn_help",
 }
 # Pages without their own button in the menu, and the way back from them.
-RELATED = {"lvk": "lvktab", "lvktab": "lvk", "stats": "warlog", "warlog": "stats"}
+RELATED = {
+    "missed": "raid",
+    "raid": "missed",
+    "lvk": "lvktab",
+    "lvktab": "lvk",
+    "stats": "warlog",
+    "warlog": "stats",
+}
 
 
 def next_in_cycle(cycle: tuple[int, ...], current: int) -> int:
@@ -153,6 +161,7 @@ def settings_menu(t: Translator, chat: ChatSettings) -> InlineKeyboardMarkup:
             row(t("btn_remind_hours", h=chat.remind_hours), "remind_hours"),
         ],
         [row(t("opt_end"), "notify_end", chat.notify_end)],
+        [row(t("opt_raid"), "notify_raid", chat.notify_raid)],
         [row(t("btn_mentions"), "mention_players", chat.mention_players)],
         [row(t("btn_autodelete", value=autodelete), "autodelete")],
         [row(t("btn_language"), "language"), row(t("btn_health"), "health")],
