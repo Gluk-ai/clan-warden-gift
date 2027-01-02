@@ -208,7 +208,7 @@ STRINGS: dict[str, str] = {
     "stats_legend": "⭐ stars · ⌀ stars per attack · 💥 average destruction",
     "stats_col_player": "Player",
     "stats_perfect": "🏆 <b>Perfect, every attack 3⭐: {n}</b>",
-    "stats_uphill": "💪 Attacked 3+ places up: {n}",
+    "stats_uphill": "💪 Attacked 3+ places up, 2⭐ or more: {n}",
     "stats_great": "🔥 Great attacks, 3⭐: {n}",
     "stats_cleanup": "🧹 Cleaned up after others: {n}",
     "stats_weak": "📚 Needs practice, 2⭐ below 70%: {n}",

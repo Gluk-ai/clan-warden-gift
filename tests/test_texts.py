@@ -112,12 +112,18 @@ def test_clan_stats_praises_perfect_players_and_keeps_their_place():
 def test_clan_stats_folds_uphill_attacks_one_line_per_player():
     ann = [
         WarAttack("#1", "Ann", 20, target, stars, 90, False)
-        for target, stars in ((17, 1), (18, 3), (12, 3), (10, 2), (15, 3))  # 18 is only two places up
+        for target, stars in ((17, 1), (18, 3), (12, 3), (10, 2), (15, 3), (16, 2))  # 17 and 18 do not count
     ]
-    text = _stats(attacks=[*ann, WarAttack("#2", "<Bob>", 9, 6, 0, 30, False)])
-    assert "<summary>💪 Attacked 3+ places up: 2</summary>" in text
+    text = _stats(
+        attacks=[
+            *ann,
+            WarAttack("#2", "<Bob>", 9, 6, 2, 80, False),
+            WarAttack("#3", "Cid", 9, 1, 1, 50, False),
+        ]
+    )
+    assert "<summary>💪 Attacked 3+ places up, 2⭐ or more: 2</summary>" in text
     assert "<b>Ann</b>: 20 → 12 (3⭐), 20 → 15 (3⭐), 20 → 10 (2⭐) +1<br>" in text
-    assert "<b>&lt;Bob&gt;</b>: 9 → 6 (0⭐)</p>" in text
+    assert "<b>&lt;Bob&gt;</b>: 9 → 6 (2⭐)</p>" in text
     assert "places up" not in _stats()
 
 

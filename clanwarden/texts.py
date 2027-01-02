@@ -227,7 +227,7 @@ def my_accounts(t: Translator, links: list[Link], wars: dict[str, War | None]) -
 
 STATS_TOP = 10  # the rest is folded so that the table doesn't flood the chat
 STATS_MAX = 100  # per list: Telegram rejects messages over 500 blocks (table rows count) or 32768 characters
-UPHILL_GAP = 3  # an attack this many places up the map is worth praise
+UPHILL_GAP = 3  # an attack this many places up the map is worth praise if it took two stars
 WEAK_DESTRUCTION = 70  # two stars below this percentage is a weak attack
 # Invisible direction marks: left in a name, they could reorder the whole table row.
 BIDI_MARKS = dict.fromkeys([0x200E, 0x200F, *range(0x202A, 0x202F), *range(0x2066, 0x206A)])
@@ -265,7 +265,7 @@ def _uphill_lines(attacks: list[WarAttack]) -> list[str]:
     """One line per player with the three best attacks, the strongest players first."""
     players: dict[str, list[WarAttack]] = {}
     for a in sorted(
-        (a for a in attacks if a.position - a.target >= UPHILL_GAP),
+        (a for a in attacks if a.stars >= 2 and a.position - a.target >= UPHILL_GAP),
         key=lambda a: (a.stars, a.position - a.target),
         reverse=True,
     ):
