@@ -25,7 +25,7 @@ from aiogram.methods import (
 )
 from aiogram.types import ChatMemberAdministrator, ChatMemberMember, Message, Update, User
 
-from clanwarden.app import build_dispatcher
+from clanwarden.app import bootstrap_chat, build_dispatcher
 from clanwarden.bot.keyboards import MenuCb
 from clanwarden.coc.models import Clan, ClanMember, Player, PlayerClan, War
 from clanwarden.db import Database
@@ -298,11 +298,17 @@ async def test_admin_undoes_a_mistaken_link(env):
 
     assert not await unlink(PLAYER_ID, by=ADMIN_ID)  # the group has no clan: anyone could make one
     await db.set_chat_clan(GROUP_ID, "#OURS")
+    await db.add_chat_clan(GROUP_ID, "#RES")
     assert await unlink(PLAYER_ID, by=ADMIN_ID)
     assert await unlink(PLAYER_ID, by=PLAYER_ID, verified=True)
     assert not await unlink(PLAYER_ID, by=ADMIN_ID, verified=True)
     assert not await unlink(ADMIN_ID, by=PLAYER_ID)
     assert not await unlink(PLAYER_ID, by=ADMIN_ID, chat_id=ADMIN_ID)  # private chat
+
+    await db.save_link("#2PP", PLAYER_ID, "Alice", True)  # proved while we were checking the admin
+    assert not await db.delete_link("#2PP", PLAYER_ID, even_verified=False)
+    await db.set_chat_clan(-2002, "#OURS")  # connected by an older version: which one is the clan's?
+    assert not await unlink(PLAYER_ID, by=ADMIN_ID)
 
 
 async def test_other_groups_are_ignored_once_a_clan_is_connected(env):
@@ -318,11 +324,27 @@ async def test_other_groups_are_ignored_once_a_clan_is_connected(env):
     # The same group under a new id, as Telegram does when it becomes a supergroup.
     await db.add_chat_clan(GROUP_ID, "#RES")
     await db.add_kicked(GROUP_ID, "#2PP", "Bob", "")
-    update = msg_update("", chat_id=GROUP_ID, user_id=ADMIN_ID)
-    moved = update.message.model_copy(update={"text": None, "migrate_to_chat_id": other})
-    await feed(update.model_copy(update={"message": moved}))
-    assert {c.chat_id for c in await db.configured_chats()} == {other}
-    assert await db.reserve_clan_tag(other) == "#RES" and "#2PP" in await db.kicked(other)
+
+    async def service_message(chat_id, **fields):
+        update = msg_update("", chat_id=chat_id, user_id=ADMIN_ID)
+        moved = update.message.model_copy(update={"text": None, **fields})
+        await feed(update.model_copy(update={"message": moved}))
+
+    async def moved_to(chat_id):
+        assert {c.chat_id for c in await db.configured_chats()} == {chat_id}
+        return await db.reserve_clan_tag(chat_id) == "#RES" and "#2PP" in await db.kicked(chat_id)
+
+    # Either of Telegram's two messages is enough, and the second one changes nothing.
+    await service_message(other, migrate_from_chat_id=GROUP_ID)
+    assert await moved_to(other)
+    await service_message(GROUP_ID, migrate_to_chat_id=other)
+    assert await moved_to(other)
+    await service_message(other, migrate_to_chat_id=-3003)
+    assert await moved_to(-3003)
+
+    # A restart with the old id in the environment doesn't bring the old group back.
+    await bootstrap_chat(db, SimpleNamespace(bootstrap_chat_id=GROUP_ID, bootstrap_clan_tag="#OURS"))
+    assert await moved_to(-3003)
 
 
 async def test_setrules_without_text_keeps_the_rules(env):

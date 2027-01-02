@@ -63,6 +63,8 @@ async def cmd_setclan(
         await reply(message, t(api_error_key(exc)), chat_settings)
         return
 
+    if not await db.serves_chat(message.chat.id):  # another group was faster
+        return
     await db.set_chat_clan(message.chat.id, clan.tag)
     text = t("setclan_done", name=e(clan.name), tag=e(clan.tag), members=len(clan.members))
     if not clan.war_log_public:

@@ -482,9 +482,10 @@ class Database:
         )
         await self.conn.commit()
 
-    async def delete_link(self, player_tag: str, telegram_id: int) -> bool:
+    async def delete_link(self, player_tag: str, telegram_id: int, *, even_verified: bool = True) -> bool:
         cur = await self.conn.execute(
-            "DELETE FROM links WHERE player_tag = ? AND telegram_id = ?", (player_tag, telegram_id)
+            "DELETE FROM links WHERE player_tag = ? AND telegram_id = ? AND (? OR NOT verified)",
+            (player_tag, telegram_id, even_verified),
         )
         await self.conn.commit()
         return cur.rowcount > 0

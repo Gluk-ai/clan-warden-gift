@@ -121,13 +121,15 @@ async def cmd_link(
     await reply(message, text, chat_settings, reply_markup=markup)
 
 
-async def _may_unlink(message: Message, chat: ChatSettings | None, link: Link) -> bool:
+async def _may_unlink(message: Message, chat: ChatSettings | None, link: Link, db: Database) -> bool:
     """Your own link, or a mistaken one if you are an admin of the clan's group.
     A verified link is never a mistake: its owner has proved that the account is theirs."""
     if message.from_user and link.telegram_id == message.from_user.id:
         return True
     return (
+        # With several groups connected by an older version we can't tell which one is the clan's.
         bool(chat and chat.clan_tag)
+        and len({c.chat_id for c in await db.configured_chats()}) == 1
         and not link.verified
         and await is_admin(message.bot, message, message.from_user)
     )
@@ -143,8 +145,11 @@ async def cmd_unlink(
     if command.args:
         tag = normalize_tag(command.args.split()[0])
         link = await db.get_link(tag) if tag else None
-        allowed = link and await _may_unlink(message, chat_settings, link)
-        removed = allowed and await db.delete_link(tag, link.telegram_id)
+        allowed = link and await _may_unlink(message, chat_settings, link, db)
+        # The owner may have proved the account while we were asking Telegram about the admin.
+        removed = allowed and await db.delete_link(
+            tag, link.telegram_id, even_verified=link.telegram_id == user.id
+        )
         text = t("unlink_done", tag=e(tag)) if removed else t("unlink_not_yours")
         await reply(message, text, chat_settings)
         return

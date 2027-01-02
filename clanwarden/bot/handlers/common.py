@@ -75,11 +75,6 @@ async def on_language(query: CallbackQuery, callback_data: LanguageCb, db: Datab
     await query.answer()
 
 
-@router.message(F.migrate_to_chat_id)
-async def on_became_supergroup(message: Message, db: Database) -> None:
-    await db.move_chat(message.chat.id, message.migrate_to_chat_id)
-
-
 @router.my_chat_member(ChatMemberUpdatedFilter(member_status_changed=JOIN_TRANSITION))
 async def on_added_to_group(event: ChatMemberUpdated, db: Database) -> None:
     if event.chat.type not in (ChatType.GROUP, ChatType.SUPERGROUP):

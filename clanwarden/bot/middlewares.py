@@ -39,6 +39,13 @@ class ChatContextMiddleware(BaseMiddleware):
         chat_settings: ChatSettings | None = None
 
         if isinstance(message, Message) and message.chat.type in ("group", "supergroup"):
+            # Telegram announces a new supergroup in both chats; either message is enough.
+            if isinstance(event, Message) and message.migrate_to_chat_id:
+                await db.move_chat(message.chat.id, message.migrate_to_chat_id)
+                return None
+            if isinstance(event, Message) and message.migrate_from_chat_id:
+                await db.move_chat(message.migrate_from_chat_id, message.chat.id)
+                return None
             if not await db.serves_chat(message.chat.id):
                 return None
             chat_settings = await db.ensure_chat(message.chat.id)

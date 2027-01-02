@@ -66,7 +66,14 @@ async def register_commands(bot: Bot) -> None:
 
 async def bootstrap_chat(db: Database, settings: Settings) -> None:
     """Single-clan quick setup: connect a group to a clan from environment variables."""
+    connected = {chat.chat_id for chat in await db.configured_chats()}
+    if len(connected) > 1:
+        log.warning("Several groups are connected, but the bot is meant for one: %s", connected)
     if settings.bootstrap_chat_id and settings.bootstrap_clan_tag:
+        if not await db.serves_chat(settings.bootstrap_chat_id):
+            # Also the case after the group became a supergroup: the old id must not come back.
+            log.warning("GROUP_CHAT_ID is ignored, already connected: %s", connected)
+            return
         chat = await db.get_chat(settings.bootstrap_chat_id)
         if not chat or not chat.clan_tag:
             await db.set_chat_clan(settings.bootstrap_chat_id, settings.bootstrap_clan_tag)
