@@ -56,6 +56,7 @@ async def view_cwl_table(t: Translator, wars: WarService, clan_tag: str) -> str:
 
 DEFAULT_STATS_WARS = 10
 MAX_STATS_WARS = 50
+MISSED_WARS = 5  # the missed attacks table always covers the same number of last wars
 
 
 async def view_stats(t: Translator, db: Database, coc: CocClient, clan_tag: str, args: list[str]) -> str:
@@ -76,12 +77,20 @@ async def view_stats(t: Translator, db: Database, coc: CocClient, clan_tag: str,
     if not record.wars:
         return t("stats_empty")
     players = await db.clan_player_stats(clan_tag, limit, cwl_season=season)
+    attendance = []
+    for war in await db.attendance(clan_tag, MISSED_WARS):
+        date = (
+            datetime.fromisoformat(war.ended_at).astimezone(LOCAL_TZ).strftime("%d.%m")
+            if war.ended_at
+            else "?"
+        )
+        attendance.append((date, war.members))
     attacks = await db.war_attacks(clan_tag, limit, cwl_season=season)
     try:
         clan_name = (await coc.get_clan(clan_tag)).name
     except CocApiError:
         clan_name = clan_tag
-    return texts.clan_stats(t, clan_name, record, players, attacks, season=season)
+    return texts.clan_stats(t, clan_name, record, players, attacks, attendance, season=season)
 
 
 async def view_warlog(t: Translator, coc: CocClient, clan_tag: str, limit: int) -> str:

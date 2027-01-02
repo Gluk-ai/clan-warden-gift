@@ -1,6 +1,8 @@
 import re
 from datetime import timedelta
 
+import pytest
+
 from clanwarden import texts
 from clanwarden.coc.models import War
 from clanwarden.db import Link, PlayerStats, WarAttack, WarRecord
@@ -61,13 +63,18 @@ def test_unknown_language_falls_back_to_ukrainian():
     assert Translator().language == Translator("de").language == DEFAULT_LANGUAGE == "uk"
 
 
-def _stats(*players, attacks=()):
+def _stats(*players, attacks=(), attendance=()):
     return texts.clan_stats(
-        EN, "Our Clan", WarRecord(wars=3, wins=2, losses=1, ties=0), list(players), list(attacks)
+        EN,
+        "Our Clan",
+        WarRecord(wars=3, wins=2, losses=1, ties=0),
+        list(players),
+        list(attacks),
+        list(attendance),
     )
 
 
-def test_clan_stats_groups_missed_attacks_by_how_many_were_allowed():
+def test_clan_stats_shows_totals_when_attacks_are_unknown():
     text = _stats(
         PlayerStats("#1", "Ann", 3, 5, 6, 12, 3, 450),
         PlayerStats("#2", "Bob", 1, 1, 2, 3, 1, 100),
@@ -81,7 +88,6 @@ def test_clan_stats_groups_missed_attacks_by_how_many_were_allowed():
         ["3", "Dan", "<b>2</b>⭐", "70%"],
         ["4", "Cid", "–"],
     ]
-    assert text.endswith("<b>2/2</b>: Cid<br><b>1/2</b>: Bob, Dan<br><b>1/6</b>: Ann</p></details>")
 
 
 def test_clan_stats_table_shows_everyone_and_each_attack():
@@ -178,7 +184,8 @@ def test_clan_stats_fits_telegram_limits():
     ]
     kinds = [(3, 100, False), (3, 100, True), (2, 60, False), (1, 50, False)] * 2
     attacks = [WarAttack(p.tag, p.name, 50, 10, *kind) for p in players for kind in kinds]
-    text = _stats(*players, attacks=attacks)
+    attendance = [("01.01", {p.tag: (p.name, 2, 1) for p in players})] * 5
+    text = _stats(*players, attacks=attacks, attendance=attendance)
     _assert_fits(text)
     assert "<p>More players: 900</p>" in text
 
@@ -186,7 +193,8 @@ def test_clan_stats_fits_telegram_limits():
     attacks = [
         WarAttack(p.tag, p.name, 50, 10, *kind, 1 + i % 2) for p in players for i, kind in enumerate(kinds)
     ]
-    text = _stats(*players, attacks=attacks)
+    attendance = [("01.01", {p.tag: (p.name, 2, 1) for p in players})] * 5
+    text = _stats(*players, attacks=attacks, attendance=attendance)
     _assert_fits(text)
     assert "Attack 2" in text
 
@@ -194,6 +202,45 @@ def test_clan_stats_fits_telegram_limits():
 def _assert_fits(text):
     assert len(re.findall(r"<(?:tr|p|table|details|summary|footer|blockquote)\b", text)) < 500
     assert len(re.sub(r"<[^>]+>", "", text)) < 32768
+
+
+@pytest.mark.parametrize(
+    ("wars", "level"),
+    [
+        ([(2, 0)], 0),
+        ([(2, 1)], 1),
+        ([(2, 1), None, (2, 1)], 2),  # a war without the player changes nothing
+        ([(2, 1), (2, 1), (2, 0)], 1),  # a clean war takes one step back
+        ([(2, 1), (2, 0), (2, 0), (2, 1)], 1),
+        ([(2, 2)], 5),  # no attacks at all: straight to the top
+        ([(2, 2), (2, 1)], 5),
+        ([(2, 2), (2, 0)], 4),
+        ([(1, 1)], 1),  # CWL: the only attack is one step
+        ([(1, 1)] * 5, 5),
+    ],
+)
+def test_missed_level(wars, level):
+    assert texts._missed_level(wars) == level
+
+
+def test_clan_stats_missed_table():
+    attendance = [
+        ("01.01", {"#1": ("Old", 2, 1), "#2": ("Bob", 2, 0), "#3": ("Cid", 2, 1)}),
+        ("03.01", {"#1": ("A<nn", 2, 1), "#2": ("Bob", 2, 2), "#3": ("Cid", 2, 0)}),
+        ("05.01", {"#1": ("A<nn", 1, 1)}),
+    ]
+    text = _stats(attendance=attendance)
+    table = text[text.index("<summary>❗ Missed attacks in recent wars: 2</summary>") :]
+    rows = [re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", row) for row in table.split("<tr>")[1:]]
+    assert rows == [
+        ["Player", "01.01", "03.01", "05.01"],
+        ["🔴 Bob", "✅", "<b>−2</b>", "·"],
+        ["🟡 A&lt;nn", "<b>−1</b>", "<b>−1</b>", "<b>−1</b>"],
+    ]  # Cid made up for the miss
+    assert "Nobody missed" not in text
+    redeemed = _stats(attendance=[(date, {"#3": war["#3"]}) for date, war in attendance[:2]])
+    assert "❗" not in redeemed and "Nobody missed" not in redeemed
+    assert "Nobody missed" in _stats(attendance=[("01.01", {"#2": ("Bob", 2, 0)})])
 
 
 def test_clan_stats_names_cannot_break_the_table():

@@ -220,6 +220,14 @@ class WarAttack:
 
 
 @dataclass(frozen=True)
+class WarAttendance:
+    """Who took part in one finished war and how many attacks each player skipped."""
+
+    ended_at: str
+    members: dict[str, tuple[str, int, int]]  # tag → (name, attacks allowed, attacks missed)
+
+
+@dataclass(frozen=True)
 class PlayerWar:
     """One war from a player's history."""
 
@@ -653,6 +661,27 @@ class Database:
                     )
                 )
         return found
+
+    async def attendance(self, clan_tag: str, limit: int) -> list[WarAttendance]:
+        """The clan's last `limit` recorded wars of any kind, the oldest first."""
+        async with self.conn.execute(
+            """
+            WITH recent AS (
+                SELECT war_key, clan_tag, ended_at FROM wars WHERE clan_tag = ?
+                ORDER BY ended_at DESC LIMIT ?
+            )
+            SELECT war_key, ended_at, player_tag, player_name, attacks_allowed, attacks_used
+            FROM recent JOIN war_members USING (war_key, clan_tag)
+            ORDER BY ended_at, war_key
+            """,
+            (clan_tag, limit),
+        ) as cur:
+            rows = await cur.fetchall()
+        wars: dict[str, WarAttendance] = {}
+        for war_key, ended_at, tag, name, allowed, used in rows:
+            war = wars.setdefault(war_key, WarAttendance(ended_at, {}))
+            war.members[tag] = (name, allowed, allowed - used)
+        return list(wars.values())
 
     async def player_wars(self, player_tag: str, limit: int) -> list[PlayerWar]:
         async with self.conn.execute(

@@ -136,5 +136,11 @@ async def test_war_history_and_stats(db):
     last = {s.tag: s for s in await db.clan_player_stats("#OURS", limit=1)}
     assert last["#P1"].stars == 6
 
+    assert [war.members for war in await db.attendance("#OURS", limit=5)] == [
+        {"#P1": ("Alice", 2, 0), "#P2": ("Bob", 2, 2)},
+        {"#P1": ("Alice", 2, 0), "#P2": ("Bob", 2, 1)},
+    ]
+    assert len(await db.attendance("#OURS", limit=1)) == 1
+
     history = await db.player_wars("#P1", limit=5)
     assert [h.stars for h in history] == [6, 4]

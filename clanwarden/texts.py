@@ -229,6 +229,8 @@ STATS_TOP = 3  # the rest is folded so that the table doesn't flood the chat
 STATS_MAX = 100  # per list: Telegram rejects messages over 500 blocks (table rows count) or 32768 characters
 UPHILL_GAP = 3  # an attack this many places up the map is worth praise if it took two stars
 WEAK_DESTRUCTION = 70  # two stars below this percentage is a weak attack
+MISSED_MARKS = "🟢⚪🟡🟠🔴"  # Telegram can't color text
+Attendance = list[tuple[str, dict[str, tuple[str, int, int]]]]  # (date, WarAttendance.members), oldest first
 # Invisible direction marks: left in a name, they could reorder the whole table row.
 BIDI_MARKS = dict.fromkeys([0x200E, 0x200F, *range(0x202A, 0x202F), *range(0x2066, 0x206A)])
 
@@ -310,12 +312,55 @@ def _uphill_lines(attacks: list[WarAttack]) -> list[str]:
     return lines
 
 
+def _missed_level(wars: list[tuple[int, int] | None]) -> int:
+    """How bad it is, 0..5, after these (allowed, missed) wars; None means the player wasn't there."""
+    level, worst = 0, len(MISSED_MARKS)
+    for war in wars:
+        if war is None:
+            continue
+        allowed, missed = war
+        if not missed:
+            level = max(level - 1, 0)
+        elif missed == allowed > 1:
+            level = worst  # not a single attack in a regular war
+        else:
+            level = min(level + 1, worst)
+    return level
+
+
+def _missed_table(t: Translator, attendance: Attendance) -> str:
+    """Players who keep skipping attacks, the worst first. Empty when there is nobody to show."""
+    names = {tag: name for _, members in attendance for tag, (name, _, _) in members.items()}
+    found = []
+    for tag, name in names.items():
+        wars = [members[tag][1:] if tag in members else None for _, members in attendance]
+        if level := _missed_level(wars):
+            found.append((level, sum(war[1] for war in wars if war), name, wars))
+    if not found:
+        return ""
+    found.sort(key=lambda item: item[:2], reverse=True)
+    dates = "".join(f'<th align="right">{date}</th>' for date, _ in attendance)
+    rows = [f'<tr><th align="left">{t("stats_col_player")}</th>{dates}</tr>']
+    for level, _, name, wars in found[:STATS_MAX]:
+        cells = ["·" if war is None else f"<b>−{war[1]}</b>" if war[1] else "✅" for war in wars]
+        rows.append(
+            f'<tr><td align="left">{MISSED_MARKS[level - 1]} {_stats_name(name)}</td>'
+            + "".join(f'<td align="right">{cell}</td>' for cell in cells)
+            + "</tr>"
+        )
+    body = f"<table striped compact>{''.join(rows)}</table>"
+    if len(found) > STATS_MAX:
+        body += f"<p>{t('stats_more', n=len(found) - STATS_MAX)}</p>"
+    return _fold(t("stats_missed_title", n=len(found)), f"{body}<footer>{t('stats_missed_legend')}</footer>")
+
+
 def clan_stats(
     t: Translator,
     clan_name: str,
     record: WarRecord,
     players: list[PlayerStats],
     attacks: list[WarAttack],
+    attendance: Attendance,
     *,
     season: str | None = None,
 ) -> str:
@@ -353,16 +398,9 @@ def clan_stats(
         if group:
             blocks.append(_fold(t(key, n=len(group)), f"<p>{_attackers(t, group)}</p>"))
 
-    lazy = sorted((p for p in players if p.missed), key=lambda p: (-p.missed, p.attacks_allowed))
-    missed: dict[tuple[int, int], list[str]] = {}
-    for p in lazy[:STATS_MAX]:
-        missed.setdefault((p.missed, p.attacks_allowed), []).append(_stats_name(p.name))
-    if missed:
-        lines = [f"<b>{n}/{allowed}</b>: {', '.join(names)}" for (n, allowed), names in missed.items()]
-        if len(lazy) > STATS_MAX:
-            lines.append(t("stats_more", n=len(lazy) - STATS_MAX))
-        blocks.append(_fold(t("stats_missed_title", n=len(lazy)), f"<p>{'<br>'.join(lines)}</p>"))
-    else:
+    if table := _missed_table(t, attendance):
+        blocks.append(table)
+    elif not any(missed for _, members in attendance for _, _, missed in members.values()):
         blocks.append(f"<p>{t('stats_all_attacked')}</p>")
     return "".join(blocks)
 
