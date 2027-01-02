@@ -30,10 +30,10 @@ from clanwarden.services.wars import WarService
 log = logging.getLogger(__name__)
 
 # One-time setup (/setclan, /settopic, ...) is left out: it is described in /info.
-CLAN_COMMANDS = ("menu", "war", "missed", "stats", "lvk", "lvktab", "warlog")
+CLAN_COMMANDS = ("menu", "war", "missed", "stats", "lvk", "lvktab", "warlog", "checklinks")
 PRIVATE_COMMANDS = (*CLAN_COMMANDS, "notify", "timezone", "unlink", "info")
 GROUP_COMMANDS = (*CLAN_COMMANDS, "rules", "link", "info")
-ADMIN_COMMANDS = (*GROUP_COMMANDS, "kick", "kicked", "checklinks", "settings")
+ADMIN_COMMANDS = (*GROUP_COMMANDS, "kick", "kicked", "settings")
 
 
 def build_dispatcher(db: Database | None, coc: CocClient | None, wars: WarService | None) -> Dispatcher:

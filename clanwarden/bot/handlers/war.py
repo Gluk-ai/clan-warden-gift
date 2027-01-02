@@ -43,8 +43,7 @@ router = Router(name="war")
 
 # The group's two clans. Latin spellings exist because Telegram only makes Latin commands tappable.
 CLAN_ALIASES = {"основа": "main", "osnova": "main", "резерв": "reserve", "rezerv": "reserve"}
-CLAN_ACTIONS = ("war", "missed", "lvk", "lvktab", "stats", "warlog")
-ADMIN_ACTIONS = ("checklinks",)  # the command is in admin.py, only the buttons are handled here
+CLAN_ACTIONS = ("war", "missed", "lvk", "lvktab", "stats", "warlog", "checklinks")
 CWL_WORDS = ("cwl", "lvk", "лвк")
 MAX_WARLOG = 20
 DEFAULT_WARLOG = 5
@@ -216,12 +215,7 @@ async def on_menu(
             return
         text = texts.settings_text(t, chat_settings, await clan_name(coc, chat_settings))
         markup = settings_menu(t, chat_settings)
-    elif action in CLAN_ACTIONS or action in ADMIN_ACTIONS:
-        if action in ADMIN_ACTIONS and not (
-            group and await is_admin(message.bot, message.chat.id, query.from_user)
-        ):
-            await query.answer(t("settings_admins_only"), show_alert=True)
-            return
+    elif action in CLAN_ACTIONS:
         await query.answer(t("loading"))
         arg = " ".join(filter(None, [{"main": "основа", "reserve": "резерв"}.get(role), period])) or None
         text, markup = await render(

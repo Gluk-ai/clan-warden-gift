@@ -149,27 +149,29 @@ async def test_checklinks_switches_clans_by_button(two_clans):
     await db.save_link("#P1", PLAYER_ID, "Alice", False)
     for update in (
         msg_update("/checklinks", chat_id=GROUP_ID, user_id=ADMIN_ID),
+        callback_update("m:checklinks", chat_id=GROUP_ID, user_id=ADMIN_ID),  # the menu
         callback_update("m:checklinks-main", chat_id=GROUP_ID, user_id=ADMIN_ID),
     ):
         out = (await feed(update))[0]
-        assert "MAIN CLAN" in out and "linked 1 of 2" in out and "not linked: 1</b>" in out
-        missing, everyone = out.split("All accounts: 2")
-        assert ">Bob</td>" in missing and "Alice" not in missing
-        assert ">✅ Alice</td>" in everyone and ">❌ Bob</td>" in everyone
-        assert '<tg-button type="copy_text" text="#P2">#P2</tg-button></td>' in missing
+        assert "MAIN CLAN" in out and "✅ linked: 1 · ❌ not linked: 1" in out
+        assert 0 < out.index(">❌ Bob</td>") < out.index(">✅ Alice</td>")  # those to chase come first
+        assert '<tg-button type="copy_text" text="#P2">#P2</tg-button></td>' in out
     button = "m:checklinks-reserve"
     assert "RESERVE CLAN" in (await feed(callback_update(button, chat_id=GROUP_ID, user_id=ADMIN_ID)))[0]
     assert (
         "RESERVE CLAN"
         in (await feed(msg_update("/checklinks резерв", chat_id=GROUP_ID, user_id=ADMIN_ID)))[0]
     )
-    # Like the command, the buttons are for admins of the group.
-    assert await feed(callback_update(button, chat_id=GROUP_ID, user_id=PLAYER_ID)) == []
-    assert await feed(callback_update(button, chat_id=PLAYER_ID, user_id=PLAYER_ID)) == []
+    # For everybody, also in private: that is where the copied tag is sent.
+    for chat_id in (GROUP_ID, PLAYER_ID):
+        assert "RESERVE CLAN" in (await feed(callback_update(button, chat_id=chat_id, user_id=PLAYER_ID)))[0]
+        assert (
+            ">✅ Alice</td>" in (await feed(msg_update("/checklinks", chat_id=chat_id, user_id=PLAYER_ID)))[0]
+        )
 
     await db.save_link("#P2", PLAYER_ID, "Bob", False)
     out = (await feed(msg_update("/checklinks", chat_id=GROUP_ID, user_id=ADMIN_ID)))[0]
-    assert "Every member has linked" in out and ">✅ Bob</td>" in out and "❌" not in out
+    assert "❌ not linked: 0" in out and ">✅ Bob</td>" in out and ">❌" not in out
 
 
 async def test_player_sets_their_time_zone(two_clans):
