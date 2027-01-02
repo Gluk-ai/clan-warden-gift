@@ -9,7 +9,7 @@ import logging
 from aiogram import Bot
 from aiogram.enums import ChatType
 from aiogram.exceptions import TelegramAPIError
-from aiogram.types import Message, User
+from aiogram.types import InputRichMessage, Message, User
 
 from clanwarden.coc.client import (
     AccessDenied,
@@ -135,8 +135,17 @@ def schedule_delete(bot: Bot, chat_id: int, message_ids: list[int], minutes: int
     asyncio.get_running_loop().create_task(_later())
 
 
+def rich(text: str) -> InputRichMessage | None:
+    """Text with <p> blocks is a rich message; names are escaped, so they can't contain <p>."""
+    # skip_entity_detection: a player called "@name" or "site.com" must not become a link.
+    return InputRichMessage(html=text, skip_entity_detection=True) if "<p>" in text else None
+
+
 async def reply(message: Message, text: str, chat: ChatSettings | None, **kwargs) -> Message:
-    sent = await message.answer(text, disable_web_page_preview=True, **kwargs)
+    if rich_message := rich(text):
+        sent = await message.answer_rich(rich_message, **kwargs)
+    else:
+        sent = await message.answer(text, disable_web_page_preview=True, **kwargs)
     if chat and chat.autodelete_min and is_group(message):
         schedule_delete(
             message.bot, message.chat.id, [message.message_id, sent.message_id], chat.autodelete_min

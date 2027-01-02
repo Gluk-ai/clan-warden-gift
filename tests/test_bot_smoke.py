@@ -20,6 +20,7 @@ from aiogram.methods import (
     GetChatMember,
     SendChatAction,
     SendMessage,
+    SendRichMessage,
 )
 from aiogram.types import ChatMemberAdministrator, ChatMemberMember, Message, Update, User
 
@@ -46,14 +47,14 @@ class FakeSession(BaseSession):
 
     async def make_request(self, bot, method, timeout=None):  # noqa: ASYNC109 — aiogram signature
         self.calls.append(method)
-        if isinstance(method, SendMessage):
+        if isinstance(method, (SendMessage, SendRichMessage)):
             return Message.model_validate(
                 {
                     "message_id": len(self.calls),
                     "date": 0,
                     "chat": {"id": method.chat_id, "type": "supergroup" if method.chat_id < 0 else "private"},
                     "from": BOT_USER.model_dump(),
-                    "text": method.text,
+                    "text": self.text_of(method),
                 }
             )
         if isinstance(method, GetChatMember):
@@ -68,7 +69,13 @@ class FakeSession(BaseSession):
         raise AssertionError(f"Unexpected method {type(method).__name__}")
 
     def texts(self) -> list[str]:
-        return [c.text for c in self.calls if isinstance(c, (SendMessage, EditMessageText))]
+        sent = (SendMessage, SendRichMessage, EditMessageText)
+        return [self.text_of(c) for c in self.calls if isinstance(c, sent)]
+
+    @staticmethod
+    def text_of(method) -> str:
+        rich_message = getattr(method, "rich_message", None)
+        return rich_message.html if rich_message else method.text
 
 
 class FakeCoc:
@@ -126,7 +133,7 @@ def callback_update(data: str, *, chat_id: int, user_id: int) -> Update:
                 "data": data,
                 "message": {
                     "message_id": 500,
-                    "date": 0,
+                    "date": 1,  # 0 means the message is inaccessible
                     "chat": {"id": chat_id, "type": "supergroup" if chat_id < 0 else "private"},
                     "from": BOT_USER.model_dump(),
                     "text": "menu",
@@ -298,7 +305,7 @@ async def test_stats_command(env):
     await db.record_war(War.from_api(war_json("warEnded", ours=ours, end_in=-timedelta(hours=1))))
 
     out = await feed(msg_update("/stats", chat_id=GROUP_ID, user_id=PLAYER_ID))
-    assert " 1   6 3.0  75  Alice</pre>" in out[0]  # Bob never attacked: only in the missed list
+    assert ">Alice</td>" in out[0] and ">Bob</td>" not in out[0]
     assert "<b>2/2</b>: Bob" in out[0]
 
     # "200" is a valid tag syntactically, but a bare number means "how many wars".

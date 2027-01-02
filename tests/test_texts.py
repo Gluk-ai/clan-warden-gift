@@ -1,3 +1,4 @@
+import re
 from datetime import timedelta
 
 from clanwarden import texts
@@ -71,22 +72,29 @@ def test_clan_stats_groups_missed_attacks_by_how_many_were_allowed():
         PlayerStats("#3", "Cid", 1, 0, 2, 0, 0, 0),
         PlayerStats("#4", "Dan", 1, 1, 2, 2, 0, 70),
     )
-    assert " 1  12 2.4  90  Ann\n 2   3 3.0 100  Bob\n 3   2 2.0  70  Dan</pre>" in text
-    assert text.endswith("<b>2/2</b>: Cid\n<b>1/2</b>: Bob, Dan\n<b>1/6</b>: Ann")
+    rows = [re.findall(r"<td[^>]*>(.*?)</td>", row) for row in text.split("<tr>")[2:]]
+    assert rows == [
+        ["1", "Ann", "<b>12</b>", "2.4", "90%"],
+        ["2", "Bob", "<b>3</b>", "3.0", "100%"],
+        ["3", "Dan", "<b>2</b>", "2.0", "70%"],
+    ]
+    assert text.endswith("<b>2/2</b>: Cid<br><b>1/2</b>: Bob, Dan<br><b>1/6</b>: Ann</p></details>")
 
 
-def test_clan_stats_says_how_many_players_did_not_fit():
-    fighters = [PlayerStats(f"#{i}", "W" * 15, 1, 1, 2, 3, 1, 100) for i in range(53)]
-    text = _stats(*fighters)
-    assert text.count("… +3") == 2  # in the table and in the missed list
-    assert len(text) < 4096
+def test_clan_stats_folds_everyone_after_the_tenth_and_loses_nobody():
+    text = _stats(*(PlayerStats(f"#{i}", f"P{i:02}", 1, 1, 2, 3, 1, 100) for i in range(53)))
+    shown, folded = text.split("<details>", 1)
+    assert shown.count("<tr>") == 11  # the header and ten players
+    assert "<summary>More players: 43</summary>" in folded
+    assert "<summary>❗ Players with missed attacks: 53</summary>" in folded
+    assert all(text.count(f"P{i:02}") == 2 for i in range(53))  # in the table and in the missed list
 
 
 def test_clan_stats_without_attacks_has_no_table():
     text = _stats(PlayerStats("#1", "Ann", 1, 0, 2, 0, 0, 0))
-    assert "<pre>" not in text and "<b>2/2</b>: Ann" in text
+    assert "<table" not in text and "<b>2/2</b>: Ann" in text
 
 
 def test_clan_stats_names_cannot_break_the_table():
     text = _stats(PlayerStats("#1", "a\n\u202eb<i>", 1, 2, 2, 6, 2, 200))
-    assert "  a b&lt;i&gt;</pre>" in text
+    assert ">a b&lt;i&gt;</td>" in text

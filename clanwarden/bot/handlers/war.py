@@ -19,6 +19,7 @@ from clanwarden.bot.helpers import (
     is_group,
     reply,
     resolve_clan,
+    rich,
 )
 from clanwarden.bot.keyboards import MenuCb, back_button, clan_buttons, main_menu, settings_menu
 from clanwarden.coc.client import CocApiError, CocClient
@@ -200,6 +201,9 @@ async def on_menu(
 
     # "message is not modified" when Refresh changes nothing — that's fine.
     with contextlib.suppress(TelegramBadRequest):
-        await message.edit_text(text, reply_markup=markup, disable_web_page_preview=True)
+        if rich_message := rich(text):
+            await message.edit_text(rich_message=rich_message, parse_mode=None, reply_markup=markup)
+        else:
+            await message.edit_text(text, reply_markup=markup, disable_web_page_preview=True)
     with contextlib.suppress(TelegramBadRequest):
         await query.answer()
