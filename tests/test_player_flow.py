@@ -232,3 +232,14 @@ async def test_health_tells_why_the_bot_is_silent(two_clans, monkeypatch):
         assert "war log is public" in out and "Linked: 1 of 2, personal reminders reach: 1" in out
         assert "⚠️ 🔄 Last successful update: 40m ago" in out
         assert "maintenance" in out.lower() and "No successful update since" in out
+
+
+async def test_a_player_of_another_clan_reaches_every_page_in_private(env):  # noqa: F811
+    feed, db, session = env
+    await db.save_link("#P1", PLAYER_ID, "Alice", False)  # no group is connected at all
+    for page, button in (("m:lvk", "m:lvktab"), ("m:stats", "m:warlog")):
+        await feed(callback_update(page, chat_id=PLAYER_ID, user_id=PLAYER_ID))
+        rows = [c for c in session.calls if getattr(c, "reply_markup", None)][-1].reply_markup.inline_keyboard
+        assert button in [b.callback_data for row in rows for b in row]
+    await feed(private("/war #2QQ"))
+    assert not session.calls[-1].reply_markup  # somebody else's clan: nothing to switch to

@@ -158,15 +158,13 @@ class Notifier:
     ) -> list[War]:
         """Wars that ended while we weren't looking: the server was down, or a new war came too fast.
 
-        If nobody shows the result anymore, the war stays out of the stats: the last snapshot
+        While nobody shows the result, the war stays out of the stats: the last snapshot
         doesn't know about later attacks, and would blame people for misses they don't have.
         """
         found = []
         for war in await self.db.unfinished_wars(clan_tag):
             if war.key in current or not war.end or not timedelta(0) < now - war.end < FORGET_AFTER:
                 continue
-            if any([LOST in await self.db.sent_events(chat.chat_id, war.key) for chat in chats]):
-                continue  # the group already knows that this war is out of the stats
             try:
                 final = await self.wars.final_result(war)
             except (NotFound, AccessDenied):  # the opponent's war log may be private
@@ -212,6 +210,7 @@ class Notifier:
         reserve = await self.db.reserve_clan_tag(chat.chat_id)
         role = "reserve" if chat.clan_tag == reserve else "main"
         label = t(f"clan_{role}") + "\n" if reserve else ""
+        reminded = False
         for event in events:
             kicked = await self.db.kicked(chat.chat_id) if event is Event.PREPARATION else {}
             text = label + self._render(t, event, war, now, chat, links, kicked)
@@ -222,7 +221,7 @@ class Notifier:
                     markup = private_button(t, await private_chat_url(self.bot))
                 elif event is Event.TARGETS:
                     markup = clan_buttons(t, "targets", role, reserve=bool(reserve))
-                    silent = silent or Event.REMINDER in events  # one sound is enough
+                    silent = silent or reminded  # one sound is enough
                 message_id = await send_html(
                     self.bot, chat.chat_id, text, chat.thread_id, reply_markup=markup, silent=silent
                 )
@@ -231,6 +230,7 @@ class Notifier:
                 await self.db.delete_chat(chat.chat_id)
                 return
             if message_id:
+                reminded = reminded or event is Event.REMINDER
                 await self.db.mark_sent(chat.chat_id, war.key, event.value)
                 log.info("Chat %s: sent %s (%s)", chat.chat_id, event.value, war.key)
 

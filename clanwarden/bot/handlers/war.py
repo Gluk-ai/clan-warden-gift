@@ -135,9 +135,12 @@ async def render(
         text = f"{t(f'clan_{role}')}\n{text}"
     if role and action == "stats":
         return text, clan_buttons(t, action, role, reserve=bool(reserve), period=period)
-    if options or not (role or reserve):
+    other_clan = bool(words) and not role  # /war #TAG: the other buttons would lead to our own clan
+    if options or (other_clan and not reserve):
         return text, None
-    return text, clan_buttons(t, action, role, reserve=bool(reserve), private_url=private_url)
+    return text, clan_buttons(
+        t, action, role, reserve=bool(reserve), private_url=private_url, same_clan=not other_clan
+    )
 
 
 async def _private_url(action: str, message: Message) -> str | None:

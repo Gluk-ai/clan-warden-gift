@@ -320,7 +320,7 @@ STRINGS: dict[str, str] = {
     "btn_left_add": "⛔ Add",
     "btn_left_skip": "No",
     "col_reason": "Reason",
-    "war_lost": "❓ The war result is unknown.\n{title}\n\nI didn't see how it ended, and the game no longer shows it. This war stays out of the stats, and nobody gets missed attacks for it.",
+    "war_lost": "❓ The war result is unknown so far.\n{title}\n\nI didn't see how it ended, and the game doesn't show it now. Nobody gets missed attacks for it. If the result turns up, I will add the war to the stats.",
     "kicked_is_back": "⛔ <b>{name}</b> from the blacklist is back in the clan.\nListed since {date}.{reason}\n\nIf that's agreed, an admin can take them off the list with the button.",
     "kicked_reason": "\nReason: {reason}",
     "btn_health": "🩺 Check",
