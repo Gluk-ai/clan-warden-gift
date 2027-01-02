@@ -23,7 +23,7 @@ sys.path.insert(0, str(ROOT))
 from clanwarden import texts  # noqa: E402
 from clanwarden.bot.keyboards import settings_menu  # noqa: E402
 from clanwarden.coc.models import CwlGroup, War  # noqa: E402
-from clanwarden.db import ChatSettings, Link, PlayerStats, WarRecord  # noqa: E402
+from clanwarden.db import ChatSettings, Link, PlayerStats, WarAttack, WarRecord  # noqa: E402
 from clanwarden.i18n import Translator  # noqa: E402
 from clanwarden.services.wars import CwlRound, compute_standings  # noqa: E402
 
@@ -196,7 +196,10 @@ body { margin: 0; background: #0e1621; font-family: 'Fira Sans', 'Noto Color Emo
 .author { color: #f5a623; font-weight: 600; font-size: 13.5px; margin-bottom: 3px; }
 .time { position: absolute; right: 10px; bottom: 4px; font-size: 11px; color: #6d8196; }
 code { font-family: 'DejaVu Sans Mono', monospace; font-size: 12.5px; background: #0f1b27; padding: 1px 4px; border-radius: 4px; }
-pre { font-family: 'DejaVu Sans Mono', Consolas, monospace; font-size: 12.5px; background: #0f1b27; padding: 6px 8px; border-radius: 6px; margin: 4px 0; }
+table { width: 100%; border-collapse: collapse; margin: 6px 0; }
+td, th { padding: 2px 7px; }
+tr:nth-child(even) { background: #1f2f3f; }
+footer, summary { color: #9fb0c2; }
 i { color: #9fb0c2; }
 a.mention { color: #6ab3f3; text-decoration: none; }
 .kb { display: flex; flex-direction: column; gap: 4px; }
@@ -211,6 +214,7 @@ def page(t: Translator, title: str, subtitle: str) -> str:
     links = {f"#P{i}": Link(f"#P{i}", 1000 + i, n, True) for i, n in enumerate(NAMES) if i not in (8,)}
     rnd, group, cwl_wars = cwl()
     record, players = stats()
+    attacks = [WarAttack("#P7", "Maria", 12, 7, 3, 100, True), WarAttack("#P5", "Snow", 9, 6, 2, 64, False)]
     settings = ChatSettings(
         chat_id=-1, clan_tag="#IRON", thread_id=None, remind_hours=3, notify_prep=True, notify_start=True,
         notify_remind=True, notify_end=True, mention_players=True, autodelete_min=0, rules=None,
@@ -222,7 +226,7 @@ def page(t: Translator, title: str, subtitle: str) -> str:
         bubble(texts.notify_reminder(t, war, NOW, links, use_mentions=True), time="15:19"),
         bubble(texts.cwl_round(t, rnd, NOW), time="16:02"),
         bubble(texts.cwl_table(t, group, compute_standings(group, cwl_wars), "#C0"), time="16:02"),
-        bubble(texts.clan_stats(t, "Iron Legion", record, players), time="17:40"),
+        bubble(texts.clan_stats(t, "Iron Legion", record, players, attacks), time="17:40"),
         bubble(texts.settings_text(t, settings, "Iron Legion"), keyboard, time="17:58"),
     ]
     return f"""<!DOCTYPE html><html><head><meta charset="utf-8"><style>{CSS}</style></head>

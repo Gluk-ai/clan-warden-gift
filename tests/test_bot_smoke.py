@@ -20,10 +20,12 @@ from aiogram.methods import (
     GetChatMember,
     SendChatAction,
     SendMessage,
+    SendRichMessage,
 )
 from aiogram.types import ChatMemberAdministrator, ChatMemberMember, Message, Update, User
 
 from clanwarden.app import build_dispatcher
+from clanwarden.bot.keyboards import MenuCb
 from clanwarden.coc.models import Clan, ClanMember, Player, PlayerClan, War
 from clanwarden.db import Database
 from clanwarden.services.wars import WarService
@@ -46,14 +48,14 @@ class FakeSession(BaseSession):
 
     async def make_request(self, bot, method, timeout=None):  # noqa: ASYNC109 — aiogram signature
         self.calls.append(method)
-        if isinstance(method, SendMessage):
+        if isinstance(method, (SendMessage, SendRichMessage)):
             return Message.model_validate(
                 {
                     "message_id": len(self.calls),
                     "date": 0,
                     "chat": {"id": method.chat_id, "type": "supergroup" if method.chat_id < 0 else "private"},
                     "from": BOT_USER.model_dump(),
-                    "text": method.text,
+                    "text": self.text_of(method),
                 }
             )
         if isinstance(method, GetChatMember):
@@ -68,7 +70,13 @@ class FakeSession(BaseSession):
         raise AssertionError(f"Unexpected method {type(method).__name__}")
 
     def texts(self) -> list[str]:
-        return [c.text for c in self.calls if isinstance(c, (SendMessage, EditMessageText))]
+        sent = (SendMessage, SendRichMessage, EditMessageText)
+        return [self.text_of(c) for c in self.calls if isinstance(c, sent)]
+
+    @staticmethod
+    def text_of(method) -> str:
+        rich_message = getattr(method, "rich_message", None)
+        return rich_message.html if rich_message else method.text
 
 
 class FakeCoc:
@@ -126,7 +134,7 @@ def callback_update(data: str, *, chat_id: int, user_id: int) -> Update:
                 "data": data,
                 "message": {
                     "message_id": 500,
-                    "date": 0,
+                    "date": 1,  # 0 means the message is inaccessible
                     "chat": {"id": chat_id, "type": "supergroup" if chat_id < 0 else "private"},
                     "from": BOT_USER.model_dump(),
                     "text": "menu",
@@ -298,7 +306,7 @@ async def test_stats_command(env):
     await db.record_war(War.from_api(war_json("warEnded", ours=ours, end_in=-timedelta(hours=1))))
 
     out = await feed(msg_update("/stats", chat_id=GROUP_ID, user_id=PLAYER_ID))
-    assert " 1   6 3.0  75  Alice</pre>" in out[0]  # Bob never attacked: only in the missed list
+    assert "<b>6⭐</b>: Alice</blockquote>" in out[0] and "<table" not in out[0]
     assert "<b>2/2</b>: Bob" in out[0]
 
     # "200" is a valid tag syntactically, but a bare number means "how many wars".
@@ -310,6 +318,35 @@ async def test_stats_command(env):
 
     out = await feed(msg_update("/stats cwl", chat_id=GROUP_ID, user_id=PLAYER_ID))
     assert "No CWL wars recorded yet" in out[0]
+
+
+async def test_menu_stats_page_and_back(env, monkeypatch):
+    from aiogram.exceptions import TelegramBadRequest
+
+    feed, db, session = env
+    await db.set_chat_language(GROUP_ID, "en")
+    await db.set_chat_clan(GROUP_ID, "#OURS")
+    await db.record_war(War.from_api(war_json("warEnded", end_in=-timedelta(hours=1))))
+    stats, main = (MenuCb(action=a).pack() for a in ("stats-main", "main"))
+
+    out = await feed(callback_update(stats, chat_id=GROUP_ID, user_id=PLAYER_ID))
+    assert "<table" in out[0]
+    out = await feed(callback_update(main, chat_id=GROUP_ID, user_id=PLAYER_ID))
+    assert "<p>" not in out[0]
+
+    real, error = session.make_request, ""
+
+    async def rejecting(bot, method, timeout=None):  # noqa: ASYNC109 — aiogram signature
+        if getattr(method, "rich_message", None):
+            raise TelegramBadRequest(method, error)
+        return await real(bot, method, timeout)
+
+    monkeypatch.setattr(session, "make_request", rejecting)
+    error = "Bad Request: message is not modified: same content"
+    assert await feed(callback_update(stats, chat_id=GROUP_ID, user_id=PLAYER_ID)) == []
+    error = "Bad Request: too many blocks"
+    out = await feed(callback_update(stats, chat_id=GROUP_ID, user_id=PLAYER_ID))
+    assert "Telegram didn't accept" in out[0]
 
 
 async def test_clan_aliases_osnova_and_rezerv(env):
