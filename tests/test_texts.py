@@ -153,9 +153,9 @@ def test_clan_stats_table_shows_everyone_and_each_attack():
     assert rows.pop(4) == rows[0]  # the folded table repeats the header
     assert rows == [
         ["№", "Player", "Attack 1", "Attack 2"],
-        ["1", "Ann", "→5", "<b>3</b>⭐", "100%", "→5", "<b>3</b>⭐", "100%"],
-        ["2", "Bob", "→5", "<b>0</b>⭐", "40%", "→5", "<b>3</b>⭐", "100%"],
-        ["3", "Cid", "→5", "<b>2</b>⭐", "80%", "–"],
+        ["1", "Ann", "→5 <b>3</b>⭐<br>100%", "→5 <b>3</b>⭐<br>100%"],
+        ["2", "Bob", "→5 <b>0</b>⭐<br>40%", "→5 <b>3</b>⭐<br>100%"],
+        ["3", "Cid", "→5 <b>2</b>⭐<br>80%", "–"],
         ["4", "Dan", "–", "–"],
     ]
     assert "Total stars" not in text  # nothing is summed up in a single war
@@ -176,6 +176,8 @@ def test_clan_stats_table_shows_everyone_and_each_attack():
 
 def test_clan_stats_table_keeps_the_column_of_an_attack_nobody_made():
     idle, cwl = PlayerStats("#1", "Ann", 1, 0, 2, 0, 0, 0), PlayerStats("#1", "Ann", 1, 0, 1, 0, 0, 0)
+    wide = PlayerStats("#2", "Ｌｏｒｄ✧ＤｅａＤｅＬＬ", 1, 0, 2, 0, 0, 0)
+    assert ">Lord✧DeaDeLL</td>" in _stats(wide)
     assert "Attack 2" in _stats(idle) and "All attacks" not in _stats(idle)
     assert "Attack 1" in _stats(cwl) and "Attack 2" not in _stats(cwl)
 
