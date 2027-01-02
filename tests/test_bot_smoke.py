@@ -22,7 +22,7 @@ from aiogram.methods import (
     SendMessage,
     SendRichMessage,
 )
-from aiogram.types import ChatMemberAdministrator, ChatMemberMember, Message, Update, User
+from aiogram.types import ChatMemberAdministrator, ChatMemberLeft, ChatMemberMember, Message, Update, User
 
 from clanwarden.app import build_dispatcher
 from clanwarden.bot.keyboards import MenuCb
@@ -33,6 +33,7 @@ from tests.factories import war_json
 
 BOT_USER = User(id=999, is_bot=True, first_name="Bot", username="cocwarbot")
 ADMIN_ID, PLAYER_ID, GROUP_ID = 1, 2, -1001
+OUTSIDER_ID = 404  # not in the group
 
 
 class FakeSession(BaseSession):
@@ -64,6 +65,8 @@ class FakeSession(BaseSession):
                 return ChatMemberAdministrator.model_construct(
                     status="administrator", user=User(id=ADMIN_ID, is_bot=False, first_name="Admin")
                 )
+            if method.user_id == OUTSIDER_ID:
+                return ChatMemberLeft(user=User(id=OUTSIDER_ID, is_bot=False, first_name="Out"))
             return ChatMemberMember(user=User(id=method.user_id, is_bot=False, first_name="U"))
         if isinstance(method, (EditMessageText, AnswerCallbackQuery, SendChatAction, DeleteMessage)):
             return True
@@ -280,6 +283,25 @@ async def test_menu_and_settings_callbacks(env):
 
     await feed(callback_update("s:remind_hours", chat_id=GROUP_ID, user_id=ADMIN_ID))
     assert (await db.get_chat(GROUP_ID)).remind_hours == 4
+
+
+async def test_admin_unlinks_only_members_of_the_group(env):
+    feed, db, _ = env
+    await db.set_chat_language(GROUP_ID, "en")
+
+    async def unlink(owner, by, chat_id=GROUP_ID):
+        await db.save_link("#2PP", owner, "Alice", False)
+        out = (await feed(msg_update("/unlink #2PP", chat_id=chat_id, user_id=by)))[0]
+        gone = await db.get_link("#2PP") is None
+        assert ("unlinked." in out) is gone
+        return gone
+
+    assert await unlink(PLAYER_ID, by=ADMIN_ID)
+    assert await unlink(PLAYER_ID, by=PLAYER_ID)
+    assert not await unlink(ADMIN_ID, by=PLAYER_ID)
+    assert not await unlink(PLAYER_ID, by=ADMIN_ID, chat_id=ADMIN_ID)  # private chat
+    # Being an admin of one's own group gives no power over people who aren't in it.
+    assert not await unlink(OUTSIDER_ID, by=ADMIN_ID)
 
 
 async def test_rules_command_and_button(env):
