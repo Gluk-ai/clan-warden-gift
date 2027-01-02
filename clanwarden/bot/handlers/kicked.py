@@ -14,7 +14,7 @@ from clanwarden import texts
 from clanwarden.bot import views
 from clanwarden.bot.handlers.admin import ensure_admin
 from clanwarden.bot.helpers import api_error_key, group_clans, is_admin, reply, rich
-from clanwarden.bot.keyboards import KickCb, kick_menu
+from clanwarden.bot.keyboards import KickCb, LeftCb, kick_menu
 from clanwarden.coc.client import CocApiError, CocClient, NotFound
 from clanwarden.coc.tags import normalize_tag
 from clanwarden.db import ChatSettings, Database
@@ -166,3 +166,28 @@ async def on_kick(
             await message.edit_text(rich_message=rich_message, parse_mode=None, **buttons)
         else:
             await message.edit_text(text, **buttons)
+
+
+@router.callback_query(LeftCb.filter())
+async def on_left(query: CallbackQuery, callback_data: LeftCb, t: Translator, db: Database) -> None:
+    """The answer to the question of services/leavers.py."""
+    message = query.message
+    if not isinstance(message, Message):
+        await query.answer(t("menu_outdated"), show_alert=True)
+        return
+    if not await is_admin(message.bot, message.chat.id, query.from_user):
+        await query.answer(t("settings_admins_only"), show_alert=True)
+        return
+    chat_id, tag = message.chat.id, callback_data.tag
+    name = await db.player_name(tag) or tag
+    if callback_data.add:
+        reason = texts.left_reason(t, callback_data.missed, callback_data.weak)
+        await db.add_kicked_once(chat_id, tag, name, reason)
+    await query.answer()
+    # The list decides what is shown, not the button: another admin may have answered differently.
+    if entry := (await db.kicked(chat_id)).get(tag):
+        text = t("left_added", name=texts.clean_name(name), reason=texts.clean_name(entry.reason))
+    else:
+        text = t("left_skipped", name=texts.clean_name(name))
+    with contextlib.suppress(TelegramBadRequest):  # two admins may press at once
+        await message.edit_text(text)

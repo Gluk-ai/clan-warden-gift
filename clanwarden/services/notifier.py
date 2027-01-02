@@ -20,6 +20,7 @@ from zoneinfo import ZoneInfo
 
 from aiogram import Bot
 from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError, TelegramRetryAfter
+from aiogram.types import InlineKeyboardMarkup
 
 from clanwarden import texts
 from clanwarden.coc.client import CocApiError, InvalidIp, Maintenance
@@ -39,12 +40,22 @@ from clanwarden.services.wars import WarService
 log = logging.getLogger(__name__)
 
 
-async def send_html(bot: Bot, chat_id: int, text: str, thread_id: int | None = None) -> int | None:
+async def send_html(
+    bot: Bot,
+    chat_id: int,
+    text: str,
+    thread_id: int | None = None,
+    reply_markup: InlineKeyboardMarkup | None = None,
+) -> int | None:
     """Send a message, handling the usual Telegram errors. Returns message_id or None."""
     for _ in range(3):
         try:
             msg = await bot.send_message(
-                chat_id, text, message_thread_id=thread_id, disable_web_page_preview=True
+                chat_id,
+                text,
+                message_thread_id=thread_id,
+                disable_web_page_preview=True,
+                reply_markup=reply_markup,
             )
             return msg.message_id
         except TelegramRetryAfter as exc:

@@ -145,6 +145,8 @@ MIGRATIONS: list[str] = [
     """,
 ]
 
+LEFT = "left"  # the journal's "war" for questions about players who left; the event is the tag
+
 CHAT_TOGGLES = ("notify_prep", "notify_start", "notify_remind", "notify_end", "mention_players")
 
 
@@ -371,6 +373,15 @@ class Database:
                 reason = CASE WHEN excluded.reason = '' THEN kicked.reason ELSE excluded.reason END,
                 added_at = excluded.added_at
             """,
+            (chat_id, tag, name, reason, datetime.now(UTC).isoformat()),
+        )
+        await self.conn.commit()
+
+    async def add_kicked_once(self, chat_id: int, tag: str, name: str, reason: str) -> None:
+        """Unlike add_kicked, never touches an existing entry: an admin may have given their own reason."""
+        await self.conn.execute(
+            "INSERT OR IGNORE INTO kicked (chat_id, player_tag, player_name, reason, added_at) "
+            "VALUES (?, ?, ?, ?, ?)",
             (chat_id, tag, name, reason, datetime.now(UTC).isoformat()),
         )
         await self.conn.commit()
@@ -810,9 +821,17 @@ class Database:
         )
         await self.conn.commit()
 
+    async def unmark_sent(self, target_id: int, war_key: str, event: str) -> None:
+        await self.conn.execute(
+            "DELETE FROM sent_events WHERE target_id = ? AND war_key = ? AND event = ?",
+            (target_id, war_key, event),
+        )
+        await self.conn.commit()
+
     async def prune_sent_events(self, days: int = 30) -> None:
         await self.conn.execute(
-            "DELETE FROM sent_events WHERE sent_at < datetime('now', ?)", (f"-{days} days",)
+            "DELETE FROM sent_events WHERE sent_at < datetime('now', ?) AND war_key != ?",
+            (f"-{days} days", LEFT),
         )
         await self.conn.commit()
 

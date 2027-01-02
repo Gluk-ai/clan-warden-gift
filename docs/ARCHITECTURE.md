@@ -19,6 +19,7 @@ clanwarden/
 ├── services/
 │   ├── wars.py          war and CWL logic (finding our war, standings)
 │   ├── notifications.py pure function: which notifications are due
+│   ├── leavers.py       asks admins about players with bad attacks who left the clan
 │   └── notifier.py      background loop: poll API → plan → send → journal
 └── bot/
     ├── middlewares.py   group settings and translator for handlers + topic filter
