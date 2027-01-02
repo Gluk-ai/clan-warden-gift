@@ -117,20 +117,19 @@ async def group_clans(chat: ChatSettings | None, db: Database) -> tuple[str | No
     return chat.clan_tag, await db.reserve_clan_tag(chat.chat_id)
 
 
-def schedule_delete(bot: Bot, chat_id: int, message_ids: list[int], minutes: int) -> None:
-    """Delete messages after N minutes to keep the clan chat clean.
+def schedule_delete(message: Message, seconds: int) -> None:
+    """Delete a bot reply after N seconds to keep the clan chat clean.
 
     Timers live in memory: deletions scheduled before a restart are lost.
     That's an accepted trade-off for an MVP.
     """
-    if minutes <= 0 or not message_ids:
+    if seconds <= 0:
         return
 
     async def _later() -> None:
-        await asyncio.sleep(minutes * 60)
-        for mid in message_ids:
-            with contextlib.suppress(TelegramAPIError):
-                await bot.delete_message(chat_id, mid)
+        await asyncio.sleep(seconds)
+        with contextlib.suppress(TelegramAPIError):
+            await message.bot.delete_message(message.chat.id, message.message_id)
 
     asyncio.get_running_loop().create_task(_later())
 
@@ -145,13 +144,13 @@ def rich(text: str) -> InputRichMessage | None:
     return InputRichMessage(html=text, skip_entity_detection=True) if "<p>" in text else None
 
 
-async def reply(message: Message, text: str, chat: ChatSettings | None, **kwargs) -> Message:
+async def reply(
+    message: Message, text: str, chat: ChatSettings | None, *, brief: bool = False, **kwargs
+) -> Message:
     if rich_message := rich(text):
         sent = await message.answer_rich(rich_message, **kwargs)
     else:
         sent = await message.answer(text, disable_web_page_preview=True, **kwargs)
-    if chat and chat.autodelete_min and is_group(message):
-        schedule_delete(
-            message.bot, message.chat.id, [message.message_id, sent.message_id], chat.autodelete_min
-        )
+    if chat and is_group(message):
+        schedule_delete(sent, 5 if brief else chat.autodelete_min * 60)
     return sent

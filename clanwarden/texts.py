@@ -779,6 +779,7 @@ def settings_text(t: Translator, chat: ChatSettings, clan_name: str | None) -> s
             f"{_flag(chat.notify_end)} {t('opt_end')}",
             f"{_flag(chat.notify_raid)} {t('opt_raid')}",
             f"{_flag(chat.mention_players)} {t('opt_mentions')}",
+            f"{_flag(chat.delete_commands)} {t('opt_delete_commands')}",
             t("settings_autodelete", value=autodelete),
             t("settings_rules", value=t("rules_set") if chat.rules else t("rules_none")),
         ]

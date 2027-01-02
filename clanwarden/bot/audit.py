@@ -50,18 +50,38 @@ def nickname_row(name: str, lookup: str, roster: dict[str, str]) -> tuple[str, s
     return "audit_unknown", name, clean_name(lookup) if clean_name(lookup) != name else "–"
 
 
+async def confirm_roll(db: Database, chat_id: int, user, label: str | None) -> None:
+    if not user or user.is_bot:
+        return
+    hints = await db.audit_hints(chat_id)
+    if any(uid == user.id for _, _, _, uid in hints):
+        return
+    by_name = {i for i, name, _, _ in hints if name.casefold() == user.full_name.casefold()}
+    by_label = {i for i, _, nick, _ in hints if label and nick.casefold() == label.casefold()}
+    matches = by_name | by_label
+    if len(matches) == 1 and (not label or by_label):
+        # resolve_hint only updates an unassigned audit row, never a game link.
+        await db.resolve_hint(chat_id, matches.pop(), user.id)
+
+
 def report_pages(t: Translator, rows: list[tuple[str, str, str]], total: int, errors: int, manual=()):
     page = f"<p><b>{t('btn_audit')}</b><br>{t('audit_count', n=len(rows), total=total)}</p>"
     if errors:
         page += f"<p>{t('audit_errors', errors=errors)}</p>"
     if len(rows) + 1 < total:
         page += f"<p>{t('audit_partial')}</p>"
-    for status in ("audit_missing", "audit_unknown", "audit_manual", "audit_similar", "audit_linked"):
-        people = (
-            list(manual)
-            if status == "audit_manual"
-            else sorted([[name, player] for kind, name, player in rows if kind == status])
-        )
+    for status in (
+        "audit_unknown",
+        "manual_unknown",
+        "audit_missing",
+        "manual_similar",
+        "audit_similar",
+        "audit_linked",
+    ):
+        if status.startswith("manual_"):
+            people = [[name, player] for kind, name, player in manual if kind == status]
+        else:
+            people = sorted([[name, player] for kind, name, player in rows if kind == status])
         if not people:
             continue
         title = t(status, n=len(people))
@@ -139,8 +159,7 @@ async def send_audit(
             if uid is not None:
                 continue
             kind, _, player = nickname_row("", nick, roster)
-            mark = "🟡" if kind == "audit_similar" else "❓"
-            manual.append([f"{entry} · {clean_name(name)}", f"{mark} {player}"])
+            manual.append((kind.replace("audit_", "manual_"), f"{entry} · {clean_name(name)}", player))
             matches = [
                 user_id
                 for user_id, (full, label, games) in candidates.items()

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 from collections.abc import Awaitable, Callable
 from typing import Any
 
@@ -38,6 +39,17 @@ async def _private_group(bot, db: Database, coc: CocClient, user_id: int) -> Cha
             if any(player.tag in tags for player in clan.members):
                 return chat
     return None
+
+
+async def clean_command(handler, event: Message, data):
+    # Inner middleware runs only after the command and bot mention have matched.
+    result = await handler(event, data)
+    chat = data.get("chat_settings")
+    command = data.get("command")
+    if chat and chat.delete_commands and command and event.text:
+        with contextlib.suppress(TelegramAPIError):
+            await event.delete()
+    return result
 
 
 class ChatContextMiddleware(BaseMiddleware):

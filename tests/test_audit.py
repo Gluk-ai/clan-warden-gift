@@ -57,13 +57,13 @@ async def test_report_only_goes_to_admin(env):  # noqa: F811
     assert await db.add_hints(GROUP_ID, [("New", "Bob"), ("Other", "Nobody")]) == 2
     assert await send_audit(bot, ADMIN_ID, chat, db, FakeCoc(), t) == t("audit_sent")
     report = bot.send_rich_message.await_args.args[1].html
-    assert "People checked: 3" in report and "Manual entries without Telegram ID · 2" in report
-    assert "Nobody" in report and "Bob<br>#P2" in report
+    assert "People checked: 3" in report and "Name match, no Telegram ID · 1" in report
+    assert report.index("Nobody") < report.index("Name match, no Telegram ID")
     markup = bot.send_message.await_args.kwargs["reply_markup"]
     assert markup.inline_keyboard[0][0].callback_data == f"ah:1:{PLAYER_ID}"
     assert await db.resolve_hint(GROUP_ID, 1, PLAYER_ID)
     assert await send_audit(bot, ADMIN_ID, chat, db, FakeCoc(), t) == t("audit_sent")
-    assert "Manual entries without Telegram ID · 1" in bot.send_rich_message.await_args.args[1].html
+    assert "Ask for a nickname, no Telegram ID · 1" in bot.send_rich_message.await_args.args[1].html
     people[PLAYER_ID].status = "left"
     assert await send_audit(bot, ADMIN_ID, chat, db, FakeCoc(), t) == t("audit_sent")
     assert "Bob" not in bot.send_rich_message.await_args.args[1].html
@@ -85,7 +85,7 @@ def test_audit_tables_keep_exceptions_visible():
     )
     assert report.count("<table") == 3
     assert (
-        report.index("#1") < report.index("&lt;test&gt;") < report.index("<details>") < report.index("Lord")
+        report.index("&lt;test&gt;") < report.index("#1") < report.index("<details>") < report.index("Lord")
     )
     assert "Partial list" in report and "errors" not in report
     assert report.count("Matched by tag · 1") == 1
@@ -156,4 +156,20 @@ async def test_rollcall_requires_delete_permission(env, monkeypatch):  # noqa: F
         AsyncMock(return_value=SimpleNamespace(status="administrator", can_delete_messages=False)),
     )
     assert await feed(msg_update("/rollcall", chat_id=GROUP_ID, user_id=ADMIN_ID)) == [t("roll_rights")]
-    assert not session.calls[-1].reply_markup
+    assert not session.calls[-2].reply_markup
+
+
+async def test_roll_merges_only_unique_hints(env):  # noqa: F811
+    feed, db, _ = env
+    await db.set_chat_clan(GROUP_ID, "#2PP")
+    await db.set_chat_language(GROUP_ID, "en")
+    await db.add_hints(GROUP_ID, [("Other", "@@@"), ("User", "Bob")])
+    await feed(msg_update("/rollcall", chat_id=GROUP_ID, user_id=ADMIN_ID))
+    event = msg_update(Translator("en")("roll_button"), chat_id=GROUP_ID, user_id=PLAYER_ID)
+    await feed(event.model_copy(update={"message": event.message.model_copy(update={"sender_tag": "@@@"})}))
+    assert all(row["user_id"] is None for row in await db.audit_hints(GROUP_ID))
+    await feed(event)
+    assert (await db.audit_hints(GROUP_ID))[1]["user_id"] == PLAYER_ID
+    assert not await db.user_links(PLAYER_ID)
+    await feed(msg_update(Translator("en")("roll_button"), chat_id=GROUP_ID, user_id=77))
+    assert (await db.audit_hints(GROUP_ID))[1]["user_id"] == PLAYER_ID
