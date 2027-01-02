@@ -10,6 +10,7 @@ we only need to escape ``<``, ``>`` and ``&`` — that's what ``e()`` does.
 from __future__ import annotations
 
 import math
+import unicodedata
 from collections import Counter
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass
@@ -494,16 +495,25 @@ def _stats_table(
     # Two attacks per war, one in CWL; an attack nobody made still gets its column.
     per_war = 2 if any(p.attacks_allowed > p.wars for p in ranked) else 1
     numbers = range(1, per_war + 1) if complete else []
-    width = 3 if one_war and numbers else 2
+    compact = len(numbers) == 2
+    width = 1 if compact else 3 if one_war and numbers else 2
     heads = [t("stats_col_attack", n=n) for n in numbers] or [t("stats_col_total")]
     rows = []
     for place, p in enumerate(ranked[:STATS_MAX], start=1):
-        row: list[Cell] = [str(places.get(p.tag, "–") if places else place), clean_name(p.name)]
+        # Fold full-width letters for display only. Telegram wraps them one by one on phones.
+        name = unicodedata.normalize("NFKC", p.name) if compact else p.name
+        row: list[Cell] = [str(places.get(p.tag, "–") if places else place), clean_name(name)]
         for n in numbers:
             made = own.get((p.tag, n), [])
-            if one_war and made:
-                row.append(f"→{made[0].target}")
-            row += result(sum(a.stars for a in made), sum(a.destruction for a in made), len(made))
+            stars = sum(a.stars for a in made)
+            damage = sum(a.destruction for a in made)
+            if compact and made:
+                target = f"→{made[0].target} " if one_war else ""
+                row.append(f"{target}<b>{stars}</b>⭐<br>{damage / len(made):.0f}%")
+            else:
+                if one_war and made:
+                    row.append(f"→{made[0].target}")
+                row += result(stars, damage, len(made))
         if not numbers:
             row += result(p.stars, p.destruction, p.attacks_used)
         rows.append(row)
@@ -515,7 +525,7 @@ def _stats_table(
     )
     if len(ranked) > STATS_MAX:
         text += f"<p>{t('stats_more', n=len(ranked) - STATS_MAX)}</p>"
-    if width == 3:
+    if one_war and numbers:
         text += f"<footer>{t('stats_legend_target')}</footer>"
     elif not numbers or not one_war:
         text += f"<footer>{t('stats_legend')}</footer>"

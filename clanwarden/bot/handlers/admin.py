@@ -8,10 +8,11 @@ from datetime import UTC, datetime
 from aiogram import Router
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import Command, CommandObject
-from aiogram.types import CallbackQuery, Message
+from aiogram.types import CallbackQuery, ChatMemberUpdated, Message
 
 from clanwarden import texts
 from clanwarden.bot import views
+from clanwarden.bot.audit import present, send_audit
 from clanwarden.bot.handlers.war import clan_name
 from clanwarden.bot.helpers import api_error_key, group_clans, is_admin, is_group, reply
 from clanwarden.bot.keyboards import (
@@ -139,6 +140,27 @@ async def health(t: Translator, chat: ChatSettings, db: Database, coc: CocClient
     return await views.view_health(t, db, coc, wars, clans, datetime.now(UTC))
 
 
+@router.chat_member()
+async def record_member(event: ChatMemberUpdated, db: Database) -> None:
+    member = event.new_chat_member
+    chat = await db.get_chat(event.chat.id)
+    if chat and chat.clan_tag and not member.user.is_bot and await db.serves_chat(chat.chat_id):
+        await db.observe_member(chat.chat_id, member.user.id, present(member))
+
+
+@router.message(Command("audit"))
+async def cmd_audit(
+    message: Message, t: Translator, chat_settings: ChatSettings | None, db: Database, coc: CocClient
+) -> None:
+    if not await ensure_admin(message, t, chat_settings):
+        return
+    if message.sender_chat or not message.from_user:
+        await reply(message, t("audit_dm"), chat_settings)
+        return
+    result = await send_audit(message.bot, message.from_user.id, chat_settings, db, coc, t)
+    await reply(message, result, chat_settings)
+
+
 @router.message(Command("health"))
 async def cmd_health(
     message: Message,
@@ -178,6 +200,11 @@ async def on_settings(
         return
 
     chat = await db.ensure_chat(chat_id)
+    if action == "audit":
+        await query.answer()
+        result = await send_audit(message.bot, query.from_user.id, chat, db, coc, t)
+        await message.answer(result)
+        return
     if action == "health":
         with contextlib.suppress(TelegramBadRequest):
             await message.edit_text(await health(t, chat, db, coc, wars), reply_markup=back_button(t))

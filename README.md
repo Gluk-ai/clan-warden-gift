@@ -119,6 +119,7 @@ For a long-running setup, wrap it in a systemd service.
 | `/setclan #TAG` | group, admin | connect a clan to the group |
 | `/settopic` · `/unsettopic` | group, admin | work only in this topic / in the whole chat |
 | `/settings` | group, admin | which notifications to send, reminder timing, mentions, auto-delete of replies |
+| `/audit` | group, admin | private roster check for known members only. Make the bot an admin and start it in private. |
 | `/health` | group, admin | why the bot is silent: war log, last successful poll, who gets personal reminders |
 | `/setrules text` | group, admin | clan rules shown when a war starts and by `/rules`; `/setrules -` clears them |
 | `/kick NAME reason` · `/kicked` | group, admin | remember a kicked player and warn when they get into a war again; the list |
@@ -303,6 +304,7 @@ python -m clanwarden
 | `/setclan #ТЕГ` | группа, админ | привязать клан к группе |
 | `/settopic` · `/unsettopic` | группа, админ | работать только в этой теме / во всём чате |
 | `/settings` | группа, админ | какие уведомления слать, за сколько часов напоминать, упоминания, автоудаление ответов |
+| `/audit` | группа, админ | сверка известных участников в личку. Боту нужны права админа и Start в личке. Сохраняются ID участников из сообщений, кнопок и событий членства. |
 | `/health` | группа, админ | почему бот молчит: журнал войн, последнее обновление, кто получает личные напоминания |
 | `/setrules текст` | группа, админ | правила клана, бот покажет их в начале войны и по `/rules`; `/setrules -` стирает их |
 | `/kick НИК причина` · `/kicked` | группа, админ | запомнить выгнанного игрока и предупредить, если он снова попал в войну; список |

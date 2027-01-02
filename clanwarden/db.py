@@ -145,6 +145,8 @@ MIGRATIONS: list[str] = [
     """,
     # 9: the reminder about attacks left in a Clan Capital raid weekend
     "ALTER TABLE chats ADD COLUMN notify_raid INTEGER NOT NULL DEFAULT 1;",
+    # 10: only ids, fetch current names and membership from Telegram at audit time.
+    "CREATE TABLE seen_members (chat_id INTEGER, user_id INTEGER, PRIMARY KEY(chat_id,user_id));",
 ]
 
 LEFT = "left"  # the journal's "war" for questions about players who left; the event is the tag
@@ -340,12 +342,29 @@ class Database:
             ("chats", "chat_id"),
             ("chat_clans", "chat_id"),
             ("kicked", "chat_id"),
+            ("seen_members", "chat_id"),
             ("sent_events", "target_id"),
         ):
             await self.conn.execute(
                 f"UPDATE OR REPLACE {table} SET {column} = ? WHERE {column} = ?", (new_id, old_id)
             )
         await self.conn.commit()
+
+    async def observe_member(self, chat_id: int, user_id: int, present: bool = True) -> None:
+        sql = (
+            "INSERT OR IGNORE INTO seen_members VALUES (?,?)"
+            if present
+            else "DELETE FROM seen_members WHERE chat_id=? AND user_id=?"
+        )
+        await self.conn.execute(sql, (chat_id, user_id))
+        await self.conn.commit()
+
+    async def audit_ids(self, chat_id: int) -> set[int]:
+        async with self.conn.execute(
+            "SELECT user_id FROM seen_members WHERE chat_id=? UNION SELECT telegram_id FROM links",
+            (chat_id,),
+        ) as cur:
+            return {row[0] for row in await cur.fetchall()}
 
     async def ensure_chat(self, chat_id: int) -> ChatSettings:
         await self.conn.execute("INSERT OR IGNORE INTO chats (chat_id) VALUES (?)", (chat_id,))
