@@ -210,6 +210,7 @@ class Notifier:
         reserve = await self.db.reserve_clan_tag(chat.chat_id)
         role = "reserve" if chat.clan_tag == reserve else "main"
         label = t(f"clan_{role}") + "\n" if reserve else ""
+        reminded = False
         for event in events:
             kicked = await self.db.kicked(chat.chat_id) if event is Event.PREPARATION else {}
             text = label + self._render(t, event, war, now, chat, links, kicked)
@@ -220,7 +221,7 @@ class Notifier:
                     markup = private_button(t, await private_chat_url(self.bot))
                 elif event is Event.TARGETS:
                     markup = clan_buttons(t, "targets", role, reserve=bool(reserve))
-                    silent = silent or Event.REMINDER in events  # one sound is enough
+                    silent = silent or reminded  # one sound is enough
                 message_id = await send_html(
                     self.bot, chat.chat_id, text, chat.thread_id, reply_markup=markup, silent=silent
                 )
@@ -229,6 +230,7 @@ class Notifier:
                 await self.db.delete_chat(chat.chat_id)
                 return
             if message_id:
+                reminded = reminded or event is Event.REMINDER
                 await self.db.mark_sent(chat.chat_id, war.key, event.value)
                 log.info("Chat %s: sent %s (%s)", chat.chat_id, event.value, war.key)
 

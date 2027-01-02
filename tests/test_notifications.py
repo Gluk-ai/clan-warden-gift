@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 from clanwarden.coc.models import War
 from clanwarden.services.notifications import Event, plan_events
@@ -32,6 +32,14 @@ def test_reminder_window():
     assert Event.REMINDER in plan(inside)
     assert Event.REMINDER not in plan(outside)
     assert Event.REMINDER in plan(outside, remind_hours=6)
+
+
+def test_targets_come_in_the_last_three_hours_even_at_night():
+    end = datetime(2027, 1, 2, 4, tzinfo=UTC)  # 06:00 in Kyiv
+    war = War.from_api(war_json(end_in=end - NOW))
+    assert Event.REMINDER in plan(war, now=end - timedelta(hours=9.5))  # 20:30: moved to the evening
+    assert Event.TARGETS not in plan(war, now=end - timedelta(hours=3.1))
+    assert plan(war, now=end - timedelta(hours=3)) == [Event.TARGETS]
 
 
 def test_no_reminder_when_everyone_attacked():

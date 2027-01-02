@@ -111,6 +111,7 @@ def clan_buttons(
     reserve: bool = True,
     period: str | None = None,
     private_url: str | None = None,
+    same_clan: bool = True,
 ) -> InlineKeyboardMarkup:
     """Under any clan answer: switch between the two clans. Pressing the current one refreshes it.
 
@@ -128,9 +129,9 @@ def clan_buttons(
         mark = "• " if name == role else ""
         kb.button(text=mark + t(f"btn_{name}"), callback_data=MenuCb(action=f"{action}-{name}{suffix}"))
     place = f"-{role}" if role else ""
-    if not reserve or action == "targets":  # the clan buttons refresh too, but it isn't obvious
+    if same_clan and (not reserve or action == "targets"):  # clan buttons refresh too, but who knows
         kb.button(text=t("btn_refresh"), callback_data=MenuCb(action=f"{action}{place}{suffix}"))
-    if other := RELATED.get(action):
+    if same_clan and (other := RELATED.get(action)):
         kb.button(text=t(MENU_LABELS[other]), callback_data=MenuCb(action=other + place))
     if private_url:
         kb.button(text=t("btn_private"), url=private_url)

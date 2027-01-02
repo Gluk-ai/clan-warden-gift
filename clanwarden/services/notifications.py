@@ -41,7 +41,7 @@ class Event(StrEnum):
 # hour in, it still is.
 BATTLE_START_GRACE = timedelta(hours=2)
 WAR_END_GRACE = timedelta(hours=6)
-TARGETS_HOURS = 3  # by then the clan rules let everyone attack any base
+TARGETS_WINDOW = timedelta(hours=3)  # by then the clan rules let everyone attack any base
 
 
 def plan_events(
@@ -71,7 +71,8 @@ def plan_events(
             want(Event.REMINDER, due and can_attack)
             want(
                 Event.TARGETS,
-                reminder_due(now, war.end, TARGETS_HOURS) and can_attack and bool(war.open_targets()),
+                # Never earlier, even for a war that ends at night: earlier the bases aren't free yet.
+                timedelta(0) < war.end - now <= TARGETS_WINDOW and can_attack and bool(war.open_targets()),
             )
 
     elif war.state is WarState.ENDED:
