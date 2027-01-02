@@ -187,6 +187,8 @@ class WarRecord:
     wins: int
     losses: int
     ties: int
+    opponent: str = ""  # of the latest war
+    ended_at: str = ""
 
 
 @dataclass(frozen=True)
@@ -647,15 +649,15 @@ class Database:
         extra, params = self._wars_filter(cwl_season)
         async with self.conn.execute(
             f"""
-            SELECT result, COUNT(*) FROM (
-                SELECT result FROM wars WHERE clan_tag = ? {extra} ORDER BY ended_at DESC LIMIT ?
-            ) GROUP BY result
+            SELECT result, opponent_name, ended_at FROM wars WHERE clan_tag = ? {extra}
+            ORDER BY ended_at DESC LIMIT ?
             """,
             (clan_tag, *params, limit),
         ) as cur:
-            counts = {row[0]: row[1] for row in await cur.fetchall()}
-        wins, losses, ties = counts.get("win", 0), counts.get("lose", 0), counts.get("tie", 0)
-        return WarRecord(wars=wins + losses + ties, wins=wins, losses=losses, ties=ties)
+            rows = await cur.fetchall()
+        counts = Counter(row[0] for row in rows)
+        opponent, ended_at = (rows[0][1] or "", rows[0][2]) if rows else ("", "")
+        return WarRecord(len(rows), counts["win"], counts["lose"], counts["tie"], opponent, ended_at)
 
     async def clan_player_stats(
         self, clan_tag: str, limit: int, cwl_season: str | None = None

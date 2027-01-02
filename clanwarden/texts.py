@@ -486,6 +486,10 @@ def clan_stats(
         else t("stats_title", clan=e(clan_name), n=record.wars)
     )
     record_line = t("stats_record", wins=record.wins, losses=record.losses, ties=record.ties)
+    if record.wars == 1 and not season:
+        date = f"{record.ended_at[8:10]}.{record.ended_at[5:7]}"
+        title = t("stats_title_last", clan=e(clan_name), opponent=clean_name(record.opponent), date=date)
+        record_line = t("result_win" if record.wins else "result_lose" if record.losses else "result_tie")
     # <p> and <table> exist only in Telegram's rich messages: see helpers.rich()
     blocks = [f"<p>{title}<br>{record_line}</p>"]
 
