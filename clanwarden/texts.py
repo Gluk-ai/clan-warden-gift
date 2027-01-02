@@ -347,14 +347,17 @@ def _attack_cells(stars: int, destruction: float) -> list[Cell]:
 
 
 def _stats_table(
-    t: Translator, ranked: list[PlayerStats], attacks: list[WarAttack], places: Mapping[str, int]
+    t: Translator,
+    ranked: list[PlayerStats],
+    attacks: list[WarAttack],
+    places: Mapping[str, int],
+    one_war: bool,  # only then an attack has one target
 ) -> str:
     """Every player with the result of each attack; over several wars, stars are summed up.
 
     The order is that of the latest war's map, then those who weren't in it, the best first.
     """
     ranked = sorted(ranked, key=lambda p: places.get(p.tag, math.inf))
-    one_war = all(p.wars == 1 for p in ranked)  # only then an attack has one target
 
     def result(stars: int, destruction: float, count: int) -> list[Cell]:
         return _attack_cells(stars, destruction / count) if count else [("–", width)]
@@ -498,7 +501,7 @@ def clan_stats(
             lines.append(t("stats_more", n=len(flawless) - STATS_MAX))
         blocks.append(f"<blockquote>{'<br>'.join(lines)}</blockquote>")
 
-    blocks.append(_stats_table(t, ranked, attacks, places))
+    blocks.append(_stats_table(t, ranked, attacks, places, record.wars == 1))
 
     if lines := _uphill_lines(attacks):
         blocks.append(fold(t("stats_uphill", n=len(lines)), f"<p>{'<br>'.join(_cap(t, lines))}</p>"))

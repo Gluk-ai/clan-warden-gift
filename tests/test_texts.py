@@ -112,11 +112,11 @@ def test_unknown_language_falls_back_to_ukrainian():
     assert Translator().language == Translator("de").language == DEFAULT_LANGUAGE == "uk"
 
 
-def _stats(*players, attacks=(), attendance=(), places=None):
+def _stats(*players, attacks=(), attendance=(), places=None, wars=3):
     return texts.clan_stats(
         EN,
         "Our Clan",
-        WarRecord(wars=3, wins=2, losses=1, ties=0),
+        WarRecord(wars=wars, wins=2, losses=1, ties=0),
         list(players),
         list(attacks),
         list(attendance),
@@ -157,7 +157,7 @@ def test_clan_stats_table_shows_everyone_and_each_attack():
             ("#3", 1, 2, 80),
         )
     ]
-    text = _stats(*players, attacks=attacks)
+    text = _stats(*players, attacks=attacks, wars=1)
     assert "3⭐: 1</b><br><b>6⭐</b>: Ann</blockquote><table" in text
     shown, folded = text.split("<details><summary>More players: 1</summary>")
     assert shown.count("<tr>") == 4 and ">Dan</td>" in folded  # the header and three players
@@ -179,6 +179,8 @@ def test_clan_stats_table_shows_everyone_and_each_attack():
         ("7", "Bob"),
         ("–", "Ann"),
     ]
+    # Nobody played twice, but these are two wars: targets would be misleading.
+    assert "→" not in _stats(*players, attacks=attacks, wars=2).split("</table>")[0]
     # One attack is unknown: totals instead of columns with holes.
     partial = _stats(*players, attacks=attacks[1:])
     assert "Attack 1" not in partial and "<b>6</b>⭐</td>" in partial and "<footer>" in partial
