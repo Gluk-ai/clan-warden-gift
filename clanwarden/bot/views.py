@@ -26,19 +26,18 @@ async def view_war(t: Translator, wars: WarService, clan_tag: str) -> str:
     if cwl and cwl.war.state.is_active:
         return texts.cwl_round(t, cwl, _now())
     if war := await wars.regular_war(clan_tag):
-        return texts.war_summary(t, war, _now())
+        return texts.war_page(t, war, _now())
     if cwl:
         return texts.cwl_round(t, cwl, _now())
     return t("not_in_war_long")
 
 
-async def view_missed(t: Translator, wars: WarService, db: Database, clan_tag: str) -> str:
+async def view_missed(t: Translator, wars: WarService, clan_tag: str) -> str:
     war = await wars.war_for_display(clan_tag)
     if not war:
         return t("not_in_war")
-    links = await db.links_for_tags([m.tag for m in war.clan.members])
     # No pings for an on-demand command — mentions belong in the scheduled reminder.
-    return texts.missed_report(t, war, _now(), links, use_mentions=False)
+    return texts.missed_report(t, war, _now())
 
 
 async def view_cwl(t: Translator, wars: WarService, clan_tag: str) -> str:
@@ -102,25 +101,27 @@ async def view_warlog(t: Translator, coc: CocClient, clan_tag: str, limit: int) 
         clan_name = (await coc.get_clan(clan_tag)).name
     except CocApiError:
         clan_name = clan_tag
-    results = {"win": t("result_win"), "lose": t("result_lose"), "tie": t("result_tie")}
-    lines = [t("warlog_title", clan=texts.e(clan_name), n=len(items)), ""]
+    marks = {"win": "🏆", "lose": "💀", "tie": "🤝"}
+    rows = []
     for item in items:
         mine, theirs = item.get("clan", {}), item.get("opponent", {})
         when = parse_time(item.get("endTime"))
-        date = when.astimezone(LOCAL_TZ).strftime("%d.%m.%Y") if when else "?"
-        size = item.get("teamSize", "?")
+        date = when.astimezone(LOCAL_TZ).strftime("%d.%m") if when else "?"
         if not theirs.get("name"):  # a CWL season is one entry without an opponent or a result
-            lines.append(f"{date} · {t('kind_cwl')} · ⭐ {mine.get('stars', 0)}")
+            rows.append([date, t("kind_cwl"), str(mine.get("stars", 0)), "–"])
             continue
-        lines.append(
-            f"{date} · <b>{texts.e(theirs.get('name', '?'))}</b> — {results.get(item.get('result'), '?')}\n"
-            f"⭐ {mine.get('stars', 0)} : {theirs.get('stars', 0)} · "
-            f"💥 {mine.get('destructionPercentage', 0):.1f}% : "
-            f"{theirs.get('destructionPercentage', 0):.1f}% · "
-            f"{size}×{size}"
+        mark = marks.get(item.get("result"), "▫️")
+        rows.append(
+            [
+                date,
+                f"{mark} {texts.clean_name(theirs.get('name', '?'))}",
+                f"{mine.get('stars', 0)}:{theirs.get('stars', 0)}",
+                f"{mine.get('destructionPercentage', 0):.0f}:{theirs.get('destructionPercentage', 0):.0f}%",
+            ]
         )
-    lines.append("\n" + t("warlog_note"))
-    return "\n".join(lines)
+    title = t("warlog_title", clan=texts.e(clan_name), n=len(items))
+    table = texts.grid([t("col_date"), t("col_opponent"), "⭐", "💥"], rows)
+    return f"<p>{title}</p>{table}<footer>{t('warlog_note')}</footer>"
 
 
 async def view_player_stats(t: Translator, db: Database, player_tag: str) -> str:

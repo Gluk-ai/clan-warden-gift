@@ -28,12 +28,9 @@ WIN = {
 def test_warlog_shows_totals_per_war():
     coc = FakeCoc([WIN])
     out = asyncio.run(views.view_warlog(Translator("en"), coc, "#OURS", 5))
-    assert "30.12.2026" in out
-    assert "HAN.TAG...CLAN" in out
-    assert "Victory" in out
-    assert "⭐ 70 : 65" in out
-    assert "88.5%" in out
-    assert "30×30" in out
+    assert ">30.12</td>" in out
+    assert ">🏆 HAN.TAG...CLAN</td>" in out
+    assert ">70:65</td>" in out and ">88:80%</td>" in out
 
 
 def test_warlog_cwl_season_has_no_opponent():
@@ -44,7 +41,7 @@ def test_warlog_cwl_season_has_no_opponent():
         "opponent": {"stars": 180},
     }
     out = asyncio.run(views.view_warlog(Translator("en"), FakeCoc([season]), "#OURS", 5))
-    assert "CWL · ⭐ 200" in out and "?" not in out
+    assert ">CWL</td>" in out and ">200</td>" in out and "?" not in out
 
 
 def test_warlog_empty_and_limit():

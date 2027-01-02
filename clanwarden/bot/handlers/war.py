@@ -90,7 +90,7 @@ async def render(
         if action == "war":
             text = await views.view_war(t, wars, clan_tag)
         elif action == "missed":
-            text = await views.view_missed(t, wars, db, clan_tag)
+            text = await views.view_missed(t, wars, clan_tag)
         elif action == "lvk":
             text = await views.view_cwl(t, wars, clan_tag)
         elif action == "lvktab":

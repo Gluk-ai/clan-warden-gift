@@ -42,6 +42,50 @@ def test_same_war_in_both_languages():
     assert "День атак" in texts.war_summary(RU, war, NOW)
 
 
+def _rows(text):
+    return [re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", row) for row in text.split("<tr>")[1:]]
+
+
+def test_war_page_and_missed_report():
+    war = War.from_api(war_json())
+    page = texts.war_page(EN, war, NOW)
+    assert _rows(page) == [
+        ["⚔️", "Our Clan", "Rivals"],
+        ["⭐ Stars", "<b>0</b>", "<b>0</b>"],
+        ["💥 Destruction", "0.0%", "0.0%"],
+        ["🗡 Attacks", "2/4", "1/4"],
+    ]
+    assert "<b>2</b></p>" in page  # attacks left
+    assert _rows(texts.missed_report(EN, war, NOW)) == [["№", "Player", "Left"], ["2", "Bob", "2"]]
+
+    preparation = War.from_api(war_json("preparation"))
+    assert "<table" not in texts.war_page(EN, preparation, NOW) + texts.missed_report(EN, preparation, NOW)
+
+    ours = clan("#OURS", "Our Clan", [member(f"#P{i}", f"P{i:02}", i) for i in range(1, 31)])
+    crowd = texts.missed_report(EN, War.from_api(war_json("warEnded", ours=ours)), NOW)
+    assert (
+        ">Missed</th>" in crowd
+        and "<summary>More players: 20</summary>" in crowd
+        and all(f">P{i:02}<" in crowd for i in range(1, 31))
+    )
+
+
+def test_my_accounts_table_marks_every_attack():
+    def war(state, **kwargs):
+        ours = clan("#OURS", "x", [member("#P1", "x", 1, 1, 3)])
+        return War.from_api(war_json(state, ours=ours, **kwargs))
+
+    def row(war):
+        return _rows(texts.my_accounts(EN, [Link("#P1", 1, "<Ann>", True)], {"#P1": war}))[1][1:]
+
+    assert row(war("inWar")) == ["<b>3</b>⭐", "75%", "⏳"]
+    assert row(war("warEnded")) == ["<b>3</b>⭐", "75%", "❗"]
+    assert row(war("inWar", attacks_per_member=1)) == ["<b>3</b>⭐", "75%"]
+    assert row(None) == ["–"]
+    outsider = texts.my_accounts(EN, [Link("#P9", 1, "Bob", True)], {"#P9": war("inWar")})
+    assert _rows(outsider)[1][1:] == ["–", "–"] and "not in the current war" in outsider
+
+
 def test_catalogs_have_the_same_keys():
     # A missing key would silently fall back to English — catch it here instead.
     assert set(CATALOGS["ru"]) == set(CATALOGS["en"])

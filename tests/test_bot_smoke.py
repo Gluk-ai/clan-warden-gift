@@ -315,7 +315,7 @@ async def test_stats_command(env):
     assert "wars counted: 1" in out[0]
 
     out = await feed(msg_update("/stats #2PP", chat_id=GROUP_ID, user_id=PLAYER_ID))
-    assert "Alice" in out[0] and "attacks 2/2" in out[0]
+    assert "Alice" in out[0] and ">2/2</td>" in out[0]
 
     out = await feed(msg_update("/stats cwl", chat_id=GROUP_ID, user_id=PLAYER_ID))
     assert "No CWL wars recorded yet" in out[0]

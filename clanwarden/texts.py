@@ -18,6 +18,8 @@ from clanwarden.db import ChatSettings, Link, PlayerStats, PlayerWar, WarAttack,
 from clanwarden.i18n import LANGUAGE_NAMES, Translator
 from clanwarden.services.wars import CwlRound
 
+MISSED_TOP = 10  # who hasn't attacked is a list to act on, so more of it stays visible
+
 STATE_KEYS = {
     WarState.PREPARATION: "state_preparation",
     WarState.IN_WAR: "state_in_war",
@@ -35,6 +37,43 @@ RESULT_KEYS = {
 def e(value: object) -> str:
     """Escape text for Telegram HTML."""
     return escape(str(value), quote=False)
+
+
+# Invisible direction marks: left in a name, they could reorder the whole table row.
+BIDI_MARKS = dict.fromkeys([0x200E, 0x200F, *range(0x202A, 0x202F), *range(0x2066, 0x206A)])
+
+
+def clean_name(name: str) -> str:
+    return e(" ".join(name.translate(BIDI_MARKS).split()))
+
+
+def fold(summary: str, body: str) -> str:
+    return f"<details><summary>{summary}</summary>{body}</details>"
+
+
+# A table cell: text, or (text, how many columns it takes). Telegram hides empty cells: put a dash instead.
+Cell = str | tuple[str, int]
+
+
+def grid(
+    heads: list[Cell], rows: list[list[Cell]], left: int = 1, top: int | None = None, more: str = ""
+) -> str:
+    """A Telegram table; the column `left` holds names. Rows after `top` are folded under `more`."""
+
+    def line(tag: str, cells: list[Cell]) -> str:
+        parts = []
+        for i, cell in enumerate(cells):
+            text, span = cell if isinstance(cell, tuple) else (cell, 1)
+            colspan = f' colspan="{span}"' if span > 1 else ""
+            parts.append(f'<{tag}{colspan} align="{"left" if i == left else "right"}">{text}</{tag}>')
+        return f"<tr>{''.join(parts)}</tr>"
+
+    def table(part: list[list[Cell]]) -> str:
+        return f"<table striped compact>{line('th', heads)}{''.join(line('td', r) for r in part)}</table>"
+
+    if top is None or len(rows) <= top:
+        return table(rows)
+    return table(rows[:top]) + fold(more, table(rows[top:]))
 
 
 def fmt_duration(t: Translator, delta: timedelta) -> str:
@@ -96,6 +135,28 @@ def war_summary(t: Translator, war: War, now: datetime, round_number: int | None
     return "\n".join(lines)
 
 
+def war_page(t: Translator, war: War, now: datetime, round_number: int | None = None) -> str:
+    """The same as war_summary, as a table. Notifications use the plain text: it always gets through."""
+    head = [t(STATE_KEYS[war.state]), war_title(t, war, round_number), timing(t, war, now)]
+    page = f"<p>{'<br>'.join(line for line in head if line)}</p>"
+    if war.state not in (WarState.IN_WAR, WarState.ENDED):
+        return page
+    sides = (war.clan, war.opponent)
+    page += grid(
+        ["⚔️", *(clean_name(side.name) for side in sides)],
+        [
+            [t("war_stars"), *(f"<b>{side.stars}</b>" for side in sides)],
+            [t("war_destruction"), *(f"{side.destruction:.1f}%" for side in sides)],
+            [t("score_attacks"), *(f"{side.attacks_used}/{war.total_attacks}" for side in sides)],
+        ],
+        left=0,
+    )
+    if war.state is WarState.ENDED:
+        return page + f"<p>{t(RESULT_KEYS[war.result])}</p>"
+    left = sum(war.attacks_left(m) for m in war.clan.members)
+    return page + f"<p>{t('clan_attacks_left', n=left)}</p>"
+
+
 def _member_line(
     t: Translator, war: War, member: WarMember, links: dict[str, Link], use_mentions: bool
 ) -> str:
@@ -105,13 +166,11 @@ def _member_line(
     return f"{member.map_position}. {name}{suffix}"
 
 
-def missed_list(
-    t: Translator, war: War, links: dict[str, Link], *, use_mentions: bool, ended: bool = False
-) -> str:
+def missed_list(t: Translator, war: War, links: dict[str, Link], *, use_mentions: bool) -> str:
     members = war.members_with_attacks_left()
     if not members:
         return t("all_attacked")
-    lines = [t("missed_title_ended" if ended else "missed_title")]
+    lines = [t("missed_title")]
     lines += [_member_line(t, war, m, links, use_mentions) for m in members]
     unlinked = sum(1 for m in members if m.tag not in links)
     if use_mentions and unlinked:
@@ -119,17 +178,26 @@ def missed_list(
     return "\n".join(lines)
 
 
-def missed_report(
-    t: Translator, war: War, now: datetime, links: dict[str, Link], *, use_mentions: bool
-) -> str:
+def missed_report(t: Translator, war: War, now: datetime) -> str:
+    head = [war_title(t, war), timing(t, war, now)]
     if war.state is WarState.PREPARATION:
-        return f"{war_title(t, war)}\n{t('prep_no_attacks')}\n{timing(t, war, now)}"
-    parts = [war_title(t, war)]
-    if when := timing(t, war, now):
-        parts.append(when)
+        head.insert(1, t("prep_no_attacks"))
+    page = f"<p>{'<br>'.join(line for line in head if line)}</p>"
+    if war.state is WarState.PREPARATION:
+        return page
+    members = war.members_with_attacks_left()
+    if not members:
+        return page + f"<p>{t('all_attacked')}</p>"
     ended = war.state is WarState.ENDED
-    parts += ["", missed_list(t, war, links, use_mentions=use_mentions, ended=ended)]
-    return "\n".join(parts)
+    title = t("missed_title_ended" if ended else "missed_title")
+    rows = [[str(m.map_position), clean_name(m.name), str(war.attacks_left(m))] for m in members]
+    table = grid(
+        ["№", t("stats_col_player"), t("col_missed" if ended else "col_left")],
+        rows,
+        top=MISSED_TOP,
+        more=t("stats_more", n=len(rows) - MISSED_TOP),
+    )
+    return f"{page}<p>{title} <b>{len(rows)}</b></p>{table}"
 
 
 # --- notifications ---
@@ -180,47 +248,65 @@ def dm_reminder(t: Translator, war: War, now: datetime, member: WarMember) -> st
 
 def cwl_round(t: Translator, rnd: CwlRound, now: datetime) -> str:
     header = t("cwl_header", season=e(rnd.group.season), n=rnd.round_number, total=len(rnd.group.rounds))
-    return f"{header}\n\n{war_summary(t, rnd.war, now, round_number=rnd.round_number)}"
+    return f"<p>{header}</p>{war_page(t, rnd.war, now, round_number=rnd.round_number)}"
 
 
 def cwl_table(t: Translator, group: CwlGroup, standings: list[CwlStanding], our_tag: str) -> str:
     medals = {1: "🥇", 2: "🥈", 3: "🥉"}
-    lines = [t("cwl_table_title", season=e(group.season)), ""]
+    rows = []
     for place, row in enumerate(standings, start=1):
-        name = e(row.name)
+        name = clean_name(row.name)
         if row.tag == our_tag:
             name = f"<b>{name}</b> ⬅️"
-        prefix = medals.get(place, f"{place}.")
-        lines.append(f"{prefix} {name} — ⭐ {row.stars} · 💥 {row.destruction:.0f}% · 🏆 {row.wins}")
-    lines.append("\n" + t("cwl_table_note"))
-    return "\n".join(lines)
+        wins = str(row.wins)
+        rows.append(
+            [medals.get(place, str(place)), name, f"<b>{row.stars}</b>", f"{row.destruction:.0f}%", wins]
+        )
+    table = grid(["№", t("col_clan"), "⭐", "💥", "🏆"], rows)
+    title = t("cwl_table_title", season=e(group.season))
+    return f"<p>{title}</p>{table}<footer>{t('cwl_table_note')}</footer>"
 
 
 # --- accounts ---
+
+ACCOUNT_SIGNS = {"left": "⏳", "missed": "❗", "prep": "🛡", "none": "–"}
 
 
 def my_accounts(t: Translator, links: list[Link], wars: dict[str, War | None]) -> str:
     if not links:
         return t("accounts_none")
-    lines = [t("accounts_title"), ""]
+    # One attack per war in CWL, two otherwise; accounts may be in different wars.
+    attacks = max((war.attacks_per_member for war in wars.values() if war), default=1)
+    used_signs: set[str] = set()
+
+    def sign(key: str) -> Cell:
+        used_signs.add(key)
+        return ACCOUNT_SIGNS[key], 2
+
+    rows = []
     for link in links:
-        mark = "✅" if link.verified else "▫️"
-        lines.append(f"{mark} {e(link.player_name or link.player_tag)} <code>{e(link.player_tag)}</code>")
+        row: list[Cell] = [
+            f"{'✅' if link.verified else '▫️'} {clean_name(link.player_name or link.player_tag)}"
+        ]
         war = wars.get(link.player_tag)
-        if war is None or war.state not in (WarState.IN_WAR, WarState.ENDED):
-            continue
-        member = war.find_member(link.player_tag)
-        if member is None:
-            lines.append(t("acc_not_in_war"))
-        elif not member.attacks:
-            lines.append(t("acc_no_attacks", n=war.attacks_left(member)))
-        else:
-            lines += [f"    ⭐{atk.stars} · {atk.destruction:.0f}%" for atk in member.attacks]
-            if left := war.attacks_left(member):
-                lines.append(t("acc_left", n=left))
+        member = war.find_member(link.player_tag) if war and war.state is not WarState.NOT_IN_WAR else None
+        for n in range(attacks):
+            if member and n < len(member.attacks):
+                row += _attack_cells(member.attacks[n].stars, member.attacks[n].destruction)
+            elif not member or n >= war.attacks_per_member:
+                row.append(sign("none"))
+            elif war.state is WarState.PREPARATION:
+                row.append(sign("prep"))
+            else:
+                row.append(sign("missed" if war.state is WarState.ENDED else "left"))
+        rows.append(row)
+    heads = [(t("stats_col_attack", n=n + 1), 2) for n in range(attacks)]
+    legend = [f"{mark} {t(f'acc_{key}')}" for key, mark in ACCOUNT_SIGNS.items() if key in used_signs]
+    notes = [" · ".join(legend)] if legend else []
     if any(not link.verified for link in links):
-        lines.append("\n" + t("acc_unverified_hint"))
-    return "\n".join(lines)
+        notes.append(t("acc_unverified_hint"))
+    footer = f"<footer>{'<br>'.join(notes)}</footer>" if notes else ""
+    return f"<p>{t('accounts_title')}</p>{grid([t('stats_col_player'), *heads], rows, left=0)}{footer}"
 
 
 # --- stats ---
@@ -231,26 +317,18 @@ UPHILL_GAP = 3  # an attack this many places up the map is worth praise if it to
 WEAK_DESTRUCTION = 70  # two stars below this percentage is a weak attack
 MISSED_MARKS = "🟢⚪🟡🟠🔴"  # Telegram can't color text
 Attendance = list[tuple[str, dict[str, tuple[str, int, int]]]]  # (date, WarAttendance.members), oldest first
-# Invisible direction marks: left in a name, they could reorder the whole table row.
-BIDI_MARKS = dict.fromkeys([0x200E, 0x200F, *range(0x202A, 0x202F), *range(0x2066, 0x206A)])
 
 
-def _stats_name(name: str) -> str:
-    return e(" ".join(name.translate(BIDI_MARKS).split()))
-
-
-def _fold(summary: str, body: str) -> str:
-    return f"<details><summary>{summary}</summary>{body}</details>"
+def _attack_cells(stars: int, destruction: float) -> list[Cell]:
+    # Separate cells, so that stars and percentages line up between rows.
+    return [f"<b>{stars}</b>⭐", f"{destruction:.0f}%"]
 
 
 def _stats_table(t: Translator, ranked: list[PlayerStats], attacks: list[WarAttack]) -> str:
     """Every player with the result of each attack; over several wars, stars are summed up."""
 
-    def result(stars: int, destruction: float, count: int) -> str:
-        if not count:
-            return '<td colspan="2" align="right">–</td>'
-        # Separate cells, so that stars and percentages line up between rows.
-        return f'<td align="right"><b>{stars}</b>⭐</td><td align="right">{destruction / count:.0f}%</td>'
+    def result(stars: int, destruction: float, count: int) -> list[Cell]:
+        return _attack_cells(stars, destruction / count) if count else [("–", 2)]
 
     own: dict[tuple[str, int], list[WarAttack]] = {}
     for a in attacks:
@@ -261,23 +339,23 @@ def _stats_table(t: Translator, ranked: list[PlayerStats], attacks: list[WarAtta
     per_war = 2 if any(p.attacks_allowed > p.wars for p in ranked) else 1
     numbers = range(1, per_war + 1) if complete else []
     heads = [t("stats_col_attack", n=n) for n in numbers] or [t("stats_col_total")]
-    head = "".join(f'<th colspan="2" align="right">{h}</th>' for h in heads)
-    head = f'<tr><th align="right">№</th><th align="left">{t("stats_col_player")}</th>{head}</tr>'
     rows = []
     for place, p in enumerate(ranked[:STATS_MAX], start=1):
-        made = [own.get((p.tag, n), []) for n in numbers]
-        cells = [result(sum(a.stars for a in m), sum(a.destruction for a in m), len(m)) for m in made]
-        cells = cells or [result(p.stars, p.destruction, p.attacks_used)]
-        rows.append(
-            f'<tr><td align="right">{place}</td><td align="left">{_stats_name(p.name)}</td>'
-            f"{''.join(cells)}</tr>"
-        )
-    text = f"<table striped compact>{head}{''.join(rows[:STATS_TOP])}</table>"
-    if rest := rows[STATS_TOP:]:
-        body = f"<table striped compact>{head}{''.join(rest)}</table>"
-        if len(ranked) > STATS_MAX:
-            body += f"<p>{t('stats_more', n=len(ranked) - STATS_MAX)}</p>"
-        text += _fold(t("stats_more", n=len(ranked) - STATS_TOP), body)
+        row: list[Cell] = [str(place), clean_name(p.name)]
+        for n in numbers:
+            made = own.get((p.tag, n), [])
+            row += result(sum(a.stars for a in made), sum(a.destruction for a in made), len(made))
+        if not numbers:
+            row += result(p.stars, p.destruction, p.attacks_used)
+        rows.append(row)
+    text = grid(
+        ["№", t("stats_col_player"), *((head, 2) for head in heads)],
+        rows,
+        top=STATS_TOP,
+        more=t("stats_more", n=len(ranked) - STATS_TOP),
+    )
+    if len(ranked) > STATS_MAX:
+        text += f"<p>{t('stats_more', n=len(ranked) - STATS_MAX)}</p>"
     if not numbers or any(p.wars > 1 for p in ranked):
         text += f"<footer>{t('stats_legend')}</footer>"
     return text
@@ -290,7 +368,7 @@ def _cap(t: Translator, items: list[str]) -> list[str]:
 
 def _attackers(t: Translator, attacks: list[WarAttack]) -> str:
     """`Ann ×2, Bob`: who made these attacks, the most frequent first."""
-    names = {a.tag: _stats_name(a.name) for a in attacks}
+    names = {a.tag: clean_name(a.name) for a in attacks}
     counts = Counter(a.tag for a in attacks).most_common()
     return ", ".join(_cap(t, [names[tag] + (f" ×{n}" if n > 1 else "") for tag, n in counts]))
 
@@ -308,7 +386,7 @@ def _uphill_lines(attacks: list[WarAttack]) -> list[str]:
     for own in players.values():
         best = ", ".join(f"{a.position} → {a.target} ({a.stars}⭐)" for a in own[:3])
         more = f" +{len(own) - 3}" if len(own) > 3 else ""
-        lines.append(f"<b>{_stats_name(own[0].name)}</b>: {best}{more}")
+        lines.append(f"<b>{clean_name(own[0].name)}</b>: {best}{more}")
     return lines
 
 
@@ -339,19 +417,17 @@ def _missed_table(t: Translator, attendance: Attendance) -> str:
     if not found:
         return ""
     found.sort(key=lambda item: item[:2], reverse=True)
-    dates = "".join(f'<th align="right">{date}</th>' for date, _ in attendance)
-    rows = [f'<tr><th align="left">{t("stats_col_player")}</th>{dates}</tr>']
-    for level, _, name, wars in found[:STATS_MAX]:
-        cells = ["·" if war is None else f"<b>−{war[1]}</b>" if war[1] else "✅" for war in wars]
-        rows.append(
-            f'<tr><td align="left">{MISSED_MARKS[level - 1]} {_stats_name(name)}</td>'
-            + "".join(f'<td align="right">{cell}</td>' for cell in cells)
-            + "</tr>"
-        )
-    body = f"<table striped compact>{''.join(rows)}</table>"
+    rows = [
+        [
+            f"{MISSED_MARKS[level - 1]} {clean_name(name)}",
+            *("·" if war is None else f"<b>−{war[1]}</b>" if war[1] else "✅" for war in wars),
+        ]
+        for level, _, name, wars in found[:STATS_MAX]
+    ]
+    body = grid([t("stats_col_player"), *(date for date, _ in attendance)], rows, left=0)
     if len(found) > STATS_MAX:
         body += f"<p>{t('stats_more', n=len(found) - STATS_MAX)}</p>"
-    return _fold(t("stats_missed_title", n=len(found)), f"{body}<footer>{t('stats_missed_legend')}</footer>")
+    return fold(t("stats_missed_title", n=len(found)), f"{body}<footer>{t('stats_missed_legend')}</footer>")
 
 
 def clan_stats(
@@ -377,7 +453,7 @@ def clan_stats(
     flawless = [p for p in ranked if p.perfect]
     perfect: dict[int, list[str]] = {}
     for p in flawless[:STATS_MAX]:
-        perfect.setdefault(p.stars, []).append(_stats_name(p.name))
+        perfect.setdefault(p.stars, []).append(clean_name(p.name))
     if perfect:
         lines = [t("stats_perfect", n=len(flawless))]
         lines += [f"<b>{stars}⭐</b>: {', '.join(names)}" for stars, names in perfect.items()]
@@ -388,7 +464,7 @@ def clan_stats(
     blocks.append(_stats_table(t, ranked, attacks))
 
     if lines := _uphill_lines(attacks):
-        blocks.append(_fold(t("stats_uphill", n=len(lines)), f"<p>{'<br>'.join(_cap(t, lines))}</p>"))
+        blocks.append(fold(t("stats_uphill", n=len(lines)), f"<p>{'<br>'.join(_cap(t, lines))}</p>"))
     for key, group in (
         ("stats_great", [a for a in attacks if a.stars == 3 and not a.cleanup]),
         ("stats_cleanup", [a for a in attacks if a.cleanup]),
@@ -396,7 +472,7 @@ def clan_stats(
         ("stats_awful", [a for a in attacks if a.stars < 2]),
     ):
         if group:
-            blocks.append(_fold(t(key, n=len(group)), f"<p>{_attackers(t, group)}</p>"))
+            blocks.append(fold(t(key, n=len(group)), f"<p>{_attackers(t, group)}</p>"))
 
     if table := _missed_table(t, attendance):
         blocks.append(table)
@@ -411,20 +487,19 @@ def player_stats(t: Translator, tag: str, name: str, wars: list[PlayerWar]) -> s
     totals = t(
         "stats_player_totals",
         stars=stars,
-        avg=f"{stars / used:.2f}" if used else "0",
         destruction=f"{sum(w.destruction for w in wars) / used:.0f}" if used else "0",
         triples=sum(w.triples for w in wars),
         missed=sum(w.attacks_allowed - w.attacks_used for w in wars),
     )
-    lines = [t("stats_player_title", name=e(name), tag=e(tag), n=len(wars)), totals, ""]
+    rows = []
     for w in wars:
-        kind = t("kind_cwl") if w.is_cwl else t("kind_war")
-        mark = "❗" if w.attacks_used < w.attacks_allowed else "•"
-        lines.append(
-            f"{mark} {w.ended_at[:10]} {t('stats_vs', name=e(w.opponent_name))} ({kind}) — "
-            f"⭐{w.stars} · {t('stats_attacks', used=w.attacks_used, allowed=w.attacks_allowed)}"
-        )
-    return "\n".join(lines)
+        opponent = clean_name(w.opponent_name) + (f" · {t('kind_cwl')}" if w.is_cwl else "")
+        mark = "❗ " if w.attacks_used < w.attacks_allowed else ""
+        date = f"{w.ended_at[8:10]}.{w.ended_at[5:7]}"
+        rows.append([date, opponent, f"<b>{w.stars}</b>", f"{mark}{w.attacks_used}/{w.attacks_allowed}"])
+    title = t("stats_player_title", name=e(name), tag=e(tag), n=len(wars))
+    table = grid([t("col_date"), t("col_opponent"), "⭐", t("score_attacks")], rows)
+    return f"<p>{title}<br>{totals}</p>{table}"
 
 
 # --- settings ---
