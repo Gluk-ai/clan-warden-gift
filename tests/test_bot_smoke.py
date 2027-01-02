@@ -97,6 +97,9 @@ class FakeCoc:
     async def get_league_group(self, tag):
         return None
 
+    async def get_raid_weekend(self, tag):
+        return None
+
     async def get_warlog(self, tag):
         return []
 

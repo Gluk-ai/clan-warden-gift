@@ -64,6 +64,7 @@ STRINGS: dict[str, str] = {
         "⚔️ <b>War</b>\n"
         "/war — current war\n"
         "/missed — who hasn't attacked yet\n"
+        "/raid — who has attacks left in the Capital raids\n"
         "/targets — which bases are not at 3⭐ yet\n"
         "/rules — clan rules\n"
         "\n"
@@ -335,4 +336,17 @@ STRINGS: dict[str, str] = {
     "col_taken": "Taken",
     "targets_hint": "The list is a few minutes behind. Check the war map in the game before attacking.",
     "cmd_targets": "Which bases are not at 3⭐ yet",
+    "btn_raid": "🏰 Capital raids",
+    "cmd_raid": "Capital raids: who has attacks left",
+    "opt_raid": "Capital raid reminder",
+    "raid_title": "🏰 <b>Capital raids</b> · {clan}",
+    "raid_until": "⏳ Raids end in: <b>{time}</b>",
+    "raid_over": "No raids right now. The last weekend:",
+    "raid_looted": "💰 Gold looted: <b>{n}</b>",
+    "raid_left_title": "❗ Attacks left:",
+    "raid_hint": "5 attacks, and a sixth for finishing a district. Players who have already raided in another clan can't attack here.",
+    "raid_none": "🏰 This clan hasn't raided the Capital yet.",
+    "raid_remind": "🏰 <b>Capital raids end in {time}!</b>\n{clan}\n\n❗ Attacks left:\n{names}",
+    "col_attacks": "Attacks",
+    "col_looted": "Gold",
 }
