@@ -25,7 +25,7 @@ from aiogram.types import InlineKeyboardMarkup
 from clanwarden import texts
 from clanwarden.bot.helpers import private_chat_url
 from clanwarden.bot.keyboards import private_button
-from clanwarden.coc.client import CocApiError, InvalidIp, Maintenance
+from clanwarden.coc.client import AccessDenied, CocApiError, InvalidIp, Maintenance, NotFound
 from clanwarden.coc.models import War, WarState
 from clanwarden.db import ChatSettings, Database, Kicked, Link
 from clanwarden.i18n import Translator
@@ -34,12 +34,17 @@ from clanwarden.services.notifications import (
     Event,
     dm_event_key,
     enabled_events,
+    is_quiet,
     plan_events,
     reminder_due,
 )
 from clanwarden.services.wars import WarService
 
 log = logging.getLogger(__name__)
+
+LOST = "lost"  # journal event: the group was told that a war's result is unknown
+LOST_AFTER = timedelta(hours=3)  # until then the opponent's side may still show the result
+FORGET_AFTER = timedelta(days=2)
 
 
 async def send_html(
@@ -48,6 +53,7 @@ async def send_html(
     text: str,
     thread_id: int | None = None,
     reply_markup: InlineKeyboardMarkup | None = None,
+    silent: bool = False,
 ) -> int | None:
     """Send a message, handling the usual Telegram errors. Returns message_id or None."""
     for _ in range(3):
@@ -58,6 +64,7 @@ async def send_html(
                 message_thread_id=thread_id,
                 disable_web_page_preview=True,
                 reply_markup=reply_markup,
+                disable_notification=silent,
             )
             return msg.message_id
         except TelegramRetryAfter as exc:
@@ -119,6 +126,7 @@ class Notifier:
                 log.warning("Clan %s: %s", clan_tag, exc)
                 continue
 
+            wars = wars + await self._missed_ends(clan_tag, {war.key for war in wars}, chats, now)
             for war in wars:
                 # Snapshot first: it must survive even if a notification below fails.
                 try:
@@ -135,6 +143,44 @@ class Notifier:
         if not self._last_prune or now - self._last_prune > timedelta(days=1):
             await self.db.prune_sent_events()
             self._last_prune = now
+
+    async def _missed_ends(
+        self, clan_tag: str, current: set[str], chats: list[ChatSettings], now: datetime
+    ) -> list[War]:
+        """Wars that ended while we weren't looking: the server was down, or a new war came too fast.
+
+        If nobody shows the result anymore, the war stays out of the stats: the last snapshot
+        doesn't know about later attacks, and would blame people for misses they don't have.
+        """
+        found = []
+        for war in await self.db.unfinished_wars(clan_tag):
+            if war.key in current or not war.end or not timedelta(0) < now - war.end < FORGET_AFTER:
+                continue
+            try:
+                final = await self.wars.final_result(war)
+            except (NotFound, AccessDenied):  # the opponent's war log may be private
+                final = None
+            except CocApiError as exc:
+                log.warning("War %s: %s", war.key, exc)
+                continue
+            if final:
+                found.append(final)
+            elif now - war.end > LOST_AFTER:
+                for chat in chats:
+                    await self._say_lost(chat, war, now)
+        return found
+
+    async def _say_lost(self, chat: ChatSettings, war: War, now: datetime) -> None:
+        sent = await self.db.sent_events(chat.chat_id, war.key)
+        if not chat.notify_end or sent & {LOST, Event.WAR_END.value}:
+            return
+        text = texts.war_lost(Translator(chat.language), war)
+        try:
+            message_id = await send_html(self.bot, chat.chat_id, text, chat.thread_id, silent=is_quiet(now))
+        except TelegramForbiddenError:
+            return  # _notify_chat drops such a group
+        if message_id:
+            await self.db.mark_sent(chat.chat_id, war.key, LOST)
 
     async def _record(self, war: War) -> None:
         key = (war.key, war.clan.tag)
@@ -162,7 +208,7 @@ class Notifier:
                 offer = event is Event.REMINDER
                 markup = private_button(t, await private_chat_url(self.bot)) if offer else None
                 message_id = await send_html(
-                    self.bot, chat.chat_id, text, chat.thread_id, reply_markup=markup
+                    self.bot, chat.chat_id, text, chat.thread_id, reply_markup=markup, silent=is_quiet(now)
                 )
             except TelegramForbiddenError:
                 log.warning("The bot was removed from chat %s — dropping its settings", chat.chat_id)

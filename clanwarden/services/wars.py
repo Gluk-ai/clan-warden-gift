@@ -14,6 +14,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from dataclasses import dataclass, replace
+from datetime import UTC, datetime
 
 from clanwarden.coc.client import CocClient, NotFound
 from clanwarden.coc.models import CwlGroup, CwlStanding, War, WarResult, WarState
@@ -35,6 +36,8 @@ class WarService:
         self.client = client
         # (clan_tag, season, round_index) -> warTag of our war
         self._our_war_tags: dict[tuple[str, str, int], str] = {}
+        # clan_tag -> last poll that got everything; shown by /health
+        self.last_ok: dict[str, datetime] = {}
 
     async def regular_war(self, clan_tag: str) -> War | None:
         war = await self.client.get_current_war(clan_tag)
@@ -116,7 +119,25 @@ class WarService:
             log.warning("CWL %s: %s", clan_tag, cwl)
         elif cwl:
             wars.extend(r.war for r in cwl[1])
+        if not isinstance(regular, BaseException) and not isinstance(cwl, BaseException):
+            self.last_ok[clan_tag] = datetime.now(UTC)
         return wars
+
+    async def final_result(self, war: War) -> War | None:
+        """A war the API no longer shows for our clan, if its final state can still be found.
+
+        A CWL war stays available by its tag. A regular one may still be the current war of the
+        opponent: the API shows a finished war until the clan searches for the next one.
+        """
+        if war.war_tag:
+            found = (await self.client.get_cwl_war(war.war_tag)).oriented(war.clan.tag)
+        else:
+            found = (await self.client.get_current_war(war.opponent.tag)).oriented(war.clan.tag)
+        if found.key != war.key or found.state is not WarState.ENDED:
+            return None
+        # The season is named after the month; the war itself doesn't carry it.
+        season = f"{war.preparation_start:%Y-%m}" if war.war_tag and war.preparation_start else None
+        return replace(found, cwl_season=season)
 
     async def war_for_display(self, clan_tag: str) -> War | None:
         """A single war for /war: CWL takes priority while it's running."""

@@ -147,3 +147,23 @@ async def test_a_group_without_the_bot_is_forgotten(two_clans, monkeypatch):  # 
     await leavers.tick(NOW)
     await leavers.tick(NOW + HOUR)
     assert await db.get_chat(GROUP_ID) is None
+
+
+async def test_a_blacklisted_player_is_back(two_clans):  # noqa: F811
+    _, db = two_clans
+    bot, coc = FakeBot(), FakeCoc({MAIN: ["#2PY", "#2PC"], RESERVE: ["#2PL"]})
+    leavers = Leavers(bot, db, coc)
+    await db.add_kicked(GROUP_ID, "#2PC", "Ann <b>", "rude")  # listed before the kick in the game
+    await leavers.tick(NOW)
+    assert bot.sent == []
+    coc.members[MAIN] = ["#2PY"]
+    await leavers.tick(NOW + HOUR)
+    await db.prune_sent_events(days=-1)
+    coc.members[RESERVE] = ["#2PL", "#2PC"]
+    await leavers.tick(NOW + 9 * HOUR)  # 23:00 in Kyiv: waits for the morning
+    assert bot.sent == []
+    for hours in (19, 20):
+        await leavers.tick(NOW + hours * HOUR)
+    ((text, markup),) = bot.sent
+    assert "<b>Ann &lt;b&gt;</b>" in text and "Reason: rude" in text
+    assert markup.inline_keyboard[0][0].callback_data == "k:del:#2PC"

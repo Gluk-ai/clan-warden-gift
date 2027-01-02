@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 from collections import Counter
 from dataclasses import dataclass, replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import aiosqlite
@@ -146,6 +146,7 @@ MIGRATIONS: list[str] = [
 ]
 
 LEFT = "left"  # the journal's "war" for questions about players who left; the event is the tag
+AWAY = "away"  # the same for blacklisted players seen outside the clans: their return is news
 
 CHAT_TOGGLES = ("notify_prep", "notify_start", "notify_remind", "notify_end", "mention_players")
 
@@ -676,6 +677,22 @@ class Database:
         )
         await self.conn.commit()
 
+    async def unfinished_wars(self, clan_tag: str) -> list[War]:
+        """Recent wars whose end we haven't seen: as they were on the last successful poll."""
+        since = (datetime.now(UTC) - timedelta(days=5)).isoformat()
+        async with self.conn.execute(
+            """SELECT war_key, body FROM war_snapshots
+               WHERE clan_tag = ? AND state != 'warEnded' AND fetched_at > ?""",
+            (clan_tag, since),
+        ) as cur:
+            rows = await cur.fetchall()
+        wars = []
+        for key, body in rows:
+            war_tag = key.removeprefix("cwl:") if key.startswith("cwl:") else None
+            war = War.from_api(json.loads(body), is_cwl=bool(war_tag), war_tag=war_tag)
+            wars.append(war.oriented(clan_tag))
+        return wars
+
     async def war_snapshot_states(self, war_key: str, clan_tag: str) -> str | None:
         async with self.conn.execute(
             "SELECT state FROM war_snapshots WHERE war_key = ? AND clan_tag = ?", (war_key, clan_tag)
@@ -866,8 +883,8 @@ class Database:
 
     async def prune_sent_events(self, days: int = 30) -> None:
         await self.conn.execute(
-            "DELETE FROM sent_events WHERE sent_at < datetime('now', ?) AND war_key != ?",
-            (f"-{days} days", LEFT),
+            "DELETE FROM sent_events WHERE sent_at < datetime('now', ?) AND war_key NOT IN (?, ?)",
+            (f"-{days} days", LEFT, AWAY),
         )
         await self.conn.commit()
 

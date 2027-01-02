@@ -92,6 +92,7 @@ STRINGS: dict[str, str] = {
         "\n"
         "🔧 <b>Admins</b>\n"
         "/settings — settings on buttons\n"
+        "/health — why the bot is silent: checks the clan and the game API\n"
         "/kick — add a player to the blacklist (it explains how)\n"
         "/kicked — the blacklist\n"
         "<code>/unlink #TAG</code> — undo somebody's mistaken link\n"
@@ -317,4 +318,13 @@ STRINGS: dict[str, str] = {
     "btn_left_add": "⛔ Add",
     "btn_left_skip": "No",
     "col_reason": "Reason",
+    "war_lost": "❓ The war result is unknown.\n{title}\n\nI didn't see how it ended, and the game no longer shows it. This war stays out of the stats, and nobody gets missed attacks for it.",
+    "kicked_is_back": "⛔ <b>{name}</b> from the blacklist is back in the clan.\nListed since {date}.{reason}\n\nIf that's agreed, an admin can take them off the list with the button.",
+    "kicked_reason": "\nReason: {reason}",
+    "btn_health": "🩺 Check",
+    "health_title": "🩺 <b>Bot check</b>",
+    "health_log_open": "✅ The war log is public",
+    "health_links": "🔗 Linked: {linked} of {total}, personal reminders reach: {dm}",
+    "health_polled": "🔄 Last successful update: {time} ago",
+    "health_not_polled": "🔄 No successful update since the start yet. Wait a few minutes and check again.",
 }
