@@ -129,8 +129,9 @@ async def test_coming_back_restarts_the_hour(two_clans, monkeypatch):  # noqa: F
 
     with monkeypatch.context() as patch:  # while they are back, their record looks fine
         patch.setattr("clanwarden.services.leavers.bad_players", nobody)
+        coc.members[MAIN] = None  # one list is enough to see that somebody is back
         await leavers.tick(NOW + HOUR)
-    coc.members[RESERVE] = ["#2PL"]
+    coc.members |= {MAIN: ["#2PY"], RESERVE: ["#2PL"]}
     await leavers.tick(NOW + 2 * HOUR)
     assert bot.sent == []
 

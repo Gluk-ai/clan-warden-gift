@@ -79,14 +79,14 @@ class Leavers:
 
     async def _check(self, chat: ChatSettings, clans: list[str], now: datetime) -> None:
         present: set[str] = set()
+        complete = True
         for clan_tag in clans:
             try:
                 members = (await self.coc.get_clan(clan_tag)).members
             except CocApiError as exc:
                 log.warning("Clan %s: %s", clan_tag, exc)
-                return  # without every list a move between the clans looks like leaving
-            if not members:
-                return
+                members = ()
+            complete = complete and bool(members)
             present |= {m.tag for m in members}
 
         for key in [k for k in self._gone if k[0] == chat.chat_id and k[1] in present]:
@@ -94,6 +94,8 @@ class Leavers:
         asked = await self.db.sent_events(chat.chat_id, LEFT)
         for tag in asked & present:
             await self.db.unmark_sent(chat.chat_id, LEFT, tag)
+        if not complete:
+            return  # without every list a move between the clans looks like leaving
         kicked = await self.db.kicked(chat.chat_id)
         for tag, (name, missed, weak) in (await bad_players(self.db, clans)).items():
             if tag in present:
