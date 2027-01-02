@@ -230,6 +230,10 @@ def notify_preparation(t: Translator, war: War, now: datetime, kicked: Collectio
     return text
 
 
+def rules_page(t: Translator, rules: str | None) -> str:
+    return t("notify_rules", rules=e(rules)).strip() if rules else t("rules_empty")
+
+
 def notify_battle_start(t: Translator, war: War, now: datetime, rules: str | None) -> str:
     text = t("notify_start", title=war_title(t, war), timing=timing(t, war, now))
     if rules:

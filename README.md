@@ -111,11 +111,12 @@ For a long-running setup, wrap it in a systemd service.
 | `/notify` | anywhere | personal reminders on/off |
 | `/timezone` | anywhere | your own time zone for personal reminders, on buttons with the difference from Kyiv (default); any other city: `/timezone Tokyo` |
 | `/language` | anywhere | bot language (for a group: admins only) |
+| `/rules` | group | clan rules |
 | `/menu` | anywhere | everything above as buttons |
 | `/setclan #TAG` | group, admin | connect a clan to the group |
 | `/settopic` · `/unsettopic` | group, admin | work only in this topic / in the whole chat |
 | `/settings` | group, admin | which notifications to send, reminder timing, mentions, auto-delete of replies |
-| `/setrules text` | group, admin | clan rules shown when a war starts |
+| `/setrules text` | group, admin | clan rules shown when a war starts and by `/rules` |
 | `/checklinks` | group, admin | clan members who haven't linked their account |
 | `/kick NAME reason` · `/kicked` | group, admin | remember a kicked player and warn when they get into a war again; the list |
 
@@ -289,11 +290,12 @@ python -m clanwarden
 | `/notify` | везде | личные напоминания вкл/выкл |
 | `/timezone` | везде | свой часовой пояс для личных напоминаний кнопками, с разницей от Киева (он по умолчанию); любой другой город: `/timezone Tokyo` |
 | `/language` | везде | язык бота (в группе — только админы) |
+| `/rules` | группа | правила клана |
 | `/menu` | везде | всё то же самое кнопками |
 | `/setclan #ТЕГ` | группа, админ | привязать клан к группе |
 | `/settopic` · `/unsettopic` | группа, админ | работать только в этой теме / во всём чате |
 | `/settings` | группа, админ | какие уведомления слать, за сколько часов напоминать, упоминания, автоудаление ответов |
-| `/setrules текст` | группа, админ | правила клана, бот покажет их в начале войны |
+| `/setrules текст` | группа, админ | правила клана, бот покажет их в начале войны и по `/rules` |
 | `/checklinks` | группа, админ | кто из клана не привязал аккаунт |
 | `/kick НИК причина` · `/kicked` | группа, админ | запомнить выгнанного игрока и предупредить, если он снова попал в войну; список |
 

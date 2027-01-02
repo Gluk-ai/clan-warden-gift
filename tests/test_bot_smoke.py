@@ -282,6 +282,23 @@ async def test_menu_and_settings_callbacks(env):
     assert (await db.get_chat(GROUP_ID)).remind_hours == 4
 
 
+async def test_rules_command_and_button(env):
+    feed, db, _ = env
+    await db.set_chat_language(GROUP_ID, "en")
+    requests = (
+        msg_update("/rules", chat_id=GROUP_ID, user_id=PLAYER_ID),
+        callback_update("m:rules", chat_id=GROUP_ID, user_id=PLAYER_ID),
+    )
+    for update in requests:
+        assert "No rules yet" in (await feed(update))[0]
+    await db.set_chat_rules(GROUP_ID, "Mirror first <3\nNo swearing")
+    for update in requests:
+        out = await feed(update)
+        assert out[0].startswith("📌") and "Mirror first &lt;3\nNo swearing" in out[0]
+    out = await feed(msg_update("/rules", chat_id=PLAYER_ID, user_id=PLAYER_ID))
+    assert out and "Mirror" not in out[0]
+
+
 async def test_private_start_marks_user(env):
     feed, db, _ = env
     out = await feed(msg_update("/start", chat_id=PLAYER_ID, user_id=PLAYER_ID, lang="ru"))
